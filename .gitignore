@@ -30,3 +30,8 @@ pnpm-debug.log*
 
 # jetbrains setting folder
 .idea/
+
+# local editor / agent metadata
+.vscode/
+.agents/
+10xdevs3-artifacts-m1/
