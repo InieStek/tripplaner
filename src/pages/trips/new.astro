@@ -1,0 +1,86 @@
+---
+import Topbar from "@/components/Topbar.astro";
+import TripStartForm from "@/components/trips/TripStartForm";
+import Layout from "@/layouts/Layout.astro";
+import { DEMO_CITY, getDefaultDemoDates } from "@/lib/trips";
+
+const isDemo = Astro.url.searchParams.get("mode") === "demo";
+const error = Astro.url.searchParams.get("error");
+const demoDates = getDefaultDemoDates();
+---
+
+<Layout title="Start a trip">
+  <div class="bg-cosmic min-h-screen text-white">
+    <div class="mx-auto flex max-w-6xl flex-col gap-10 px-4 py-6 sm:px-8">
+      <Topbar />
+
+      <section class="grid gap-10 lg:grid-cols-[1.05fr_0.95fr] lg:items-start">
+        <div class="space-y-6">
+          <p class="text-sm font-medium tracking-[0.22em] text-cyan-300 uppercase">
+            {isDemo ? "Demo trip" : "Plan a new trip"}
+          </p>
+          <div class="space-y-4">
+            <h1 class="max-w-2xl text-4xl font-semibold tracking-tight text-white sm:text-5xl">
+              Go from a city idea to a ready-to-review attraction pool
+            </h1>
+            <p class="max-w-xl text-base leading-7 text-blue-100/70 sm:text-lg">
+              Pick a destination, set your dates, and TripPlanner will try to create a draft trip with a first suggested
+              attraction pool. This flow is protected behind your account so the draft belongs to you from the start,
+              and provider-backed city coverage may vary.
+            </p>
+          </div>
+
+          <div class="grid gap-4 sm:grid-cols-2">
+            <div class="rounded-lg border border-white/10 bg-white/5 p-5">
+              <p class="text-sm font-medium text-white">What happens here</p>
+              <p class="mt-2 text-sm leading-6 text-blue-100/65">
+                When provider data is available, we create a draft trip, seed its days, and persist a snapshot of
+                suggested attractions for the selected city.
+              </p>
+            </div>
+            <div class="rounded-lg border border-white/10 bg-white/5 p-5">
+              <p class="text-sm font-medium text-white">What comes next</p>
+              <p class="mt-2 text-sm leading-6 text-blue-100/65">
+                Later slices will turn this pool into bucket-list items, day assignments, and map-linked itinerary
+                planning.
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <section
+          class="rounded-xl border border-white/10 bg-slate-950/70 p-6 shadow-2xl shadow-cyan-950/20 backdrop-blur"
+        >
+          <div class="mb-6 space-y-2">
+            <h2 class="text-2xl font-semibold text-white">
+              {isDemo ? "Start from a New York City demo" : "Plan your own trip"}
+            </h2>
+            <p class="text-sm leading-6 text-blue-100/65">
+              {
+                isDemo
+                  ? "The demo entry pre-fills New York City and a 5-day date range so you can jump straight into a realistic suggested pool."
+                  : "Choose a city from autocomplete, then set your trip dates to create a draft planning workspace when the provider returns a usable suggested pool."
+              }
+            </p>
+          </div>
+
+          {
+            error ? (
+              <p class="mb-4 rounded-lg border border-red-300/30 bg-red-400/10 px-3 py-2 text-sm text-red-200">
+                {error}
+              </p>
+            ) : null
+          }
+
+          <TripStartForm
+            client:load
+            initialCity={isDemo ? DEMO_CITY : null}
+            initialStartDate={isDemo ? demoDates.startDate : ""}
+            initialEndDate={isDemo ? demoDates.endDate : ""}
+            mode={isDemo ? "demo" : "plan"}
+          />
+        </section>
+      </section>
+    </div>
+  </div>
+</Layout>

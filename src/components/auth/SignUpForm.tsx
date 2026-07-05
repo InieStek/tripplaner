@@ -1,4 +1,5 @@
-import React, { useState } from "react";
+import { useState } from "react";
+import type * as React from "react";
 import { Mail, UserPlus } from "lucide-react";
 import { FormField } from "@/components/auth/FormField";
 import { SubmitButton } from "@/components/auth/SubmitButton";
@@ -7,9 +8,10 @@ import { Button } from "@/components/ui/button";
 
 interface Props {
   serverError?: string | null;
+  nextPath?: string | null;
 }
 
-export default function SignUpForm({ serverError }: Props) {
+export default function SignUpForm({ serverError, nextPath }: Props) {
   const [email, setEmail] = useState("");
   const [errors, setErrors] = useState<{ email?: string }>({});
 
@@ -30,7 +32,7 @@ export default function SignUpForm({ serverError }: Props) {
     if (errors[field]) setErrors((prev) => ({ ...prev, [field]: undefined }));
   }
 
-  function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
+  function handleSubmit(e: React.SyntheticEvent<HTMLFormElement, SubmitEvent>) {
     if (!validate()) {
       e.preventDefault();
     }
@@ -38,6 +40,7 @@ export default function SignUpForm({ serverError }: Props) {
 
   return (
     <form method="POST" action="/api/auth/signup" className="space-y-4" onSubmit={handleSubmit} noValidate>
+      {nextPath ? <input type="hidden" name="next" value={nextPath} /> : null}
       <FormField
         id="email"
         type="email"
@@ -63,7 +66,7 @@ export default function SignUpForm({ serverError }: Props) {
           <div className="w-full border-t border-white/10" />
         </div>
         <div className="relative flex justify-center">
-          <span className="px-2 text-xs uppercase tracking-[0.2em] text-blue-100/50">or</span>
+          <span className="px-2 text-xs tracking-[0.2em] text-blue-100/50 uppercase">or</span>
         </div>
       </div>
 
@@ -72,7 +75,9 @@ export default function SignUpForm({ serverError }: Props) {
         variant="outline"
         className="w-full rounded-lg border-white/20 bg-white/5 text-white hover:bg-white/10 hover:text-white"
       >
-        <a href="/api/auth/google">Continue with Google</a>
+        <a href={nextPath ? `/api/auth/google?next=${encodeURIComponent(nextPath)}` : "/api/auth/google"}>
+          Continue with Google
+        </a>
       </Button>
     </form>
   );

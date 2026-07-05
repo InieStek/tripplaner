@@ -3,7 +3,7 @@ project: "TripPlanner"
 version: 1
 status: active
 created: 2026-06-24
-updated: 2026-06-24
+updated: 2026-06-25
 prd_version: 1
 main_goal: speed
 top_blocker: time
@@ -19,7 +19,7 @@ TripPlanner should let a tourist move from destination and date inputs to a usab
 
 The north star (the smallest end-to-end flow that proves the product's value) is: a tourist enters a city and date range, receives a suggested attraction pool for that trip, picks places, assigns them to days, and immediately sees those choices reflected in both the itinerary and the map.
 
-This roadmap uses your chosen north star with a `speed` bias, so it sequences one curated-city implementation path before broader destination coverage, and places save/persist flows after the core planning loop is already useful.
+This roadmap uses your chosen north star with a `speed` bias, so it sequences one curated-city implementation path before broader destination coverage, and assumes the current persisted planner flow stays auth-first while lower-friction demo entry points continue to carry first-time activation.
 
 ## At a glance
 
@@ -35,8 +35,8 @@ This roadmap uses your chosen north star with a `speed` bias, so it sequences on
 ## Baseline
 
 - Frontend: present. Astro 6, React islands, Tailwind UI, and route surfaces already exist.
-- Backend/API: partial. Auth APIs exist, but no trip-planning domain APIs exist yet.
-- Data: partial. Supabase is connected, but there is no trip domain schema, seeded POI catalog, or persistence flow for itineraries.
+- Backend/API: partial. Auth APIs exist, and the first trip-planning routes now cover city search, trip creation, and retry for suggested POI fetches.
+- Data: partial. Supabase is connected, and the first trip domain schema plus trip/day/POI persistence flow exist. Coverage still depends on live provider-backed city and attraction data rather than a curated local catalog.
 - Auth: present. Supabase Magic Link, Google OAuth, and route protection are already wired.
 - Deploy / infra: present. Cloudflare Workers production deploy is live.
 - Observability: partial. Runtime tailing exists, but there is no app-level logging or error tracking layer.
@@ -60,14 +60,14 @@ This roadmap uses your chosen north star with a `speed` bias, so it sequences on
 
 ### S-01: City input produces a suggested attraction pool
 
-- Outcome: A tourist can start from city and date inputs and land in a suggested attraction pool shaped for that trip, using a curated coverage path that ships quickly.
+- Outcome: A tourist can start from city and date inputs and land in a suggested attraction pool shaped for that trip, using the current auth-first and live-provider-backed implementation path.
 - Change ID: `city-input-to-poi-pool`
 - PRD refs: `FR-002`, `FR-003`, `US-01`
 - Prerequisites: `F-01`
 - Parallel with: none
 - Blockers: none
 - Unknowns: none
-- Risk: Broad destination coverage will slow the fastest path to value; keep the UX aligned to city input while backing the first release with curated data.
+- Risk: Live provider quality and availability can vary by city; keep the UX explicit that coverage is best-effort and avoid treating weaker destinations as hard product guarantees.
 - Status: `proposed`
 
 ### S-02: Suggested attractions become a bucket-list and day plan
@@ -108,14 +108,14 @@ This roadmap uses your chosen north star with a `speed` bias, so it sequences on
 
 ### S-05: Saving a trip requires auth and preserves per-user ownership
 
-- Outcome: A tourist can keep using the planning loop anonymously until save time, then authenticate with Magic Link or Google and persist the trip under their own account.
+- Outcome: A tourist can authenticate with Magic Link or Google before entering the persisted planning workspace, and every saved trip remains scoped to that user's account ownership rules.
 - Change ID: `save-trip-auth-gate`
 - PRD refs: `FR-001`, `FR-004`, `US-01`
 - Prerequisites: `S-04`
 - Parallel with: none
 - Blockers: none
 - Unknowns: none
-- Risk: Auth already exists, so the danger here is overbuilding account management instead of limiting work to save-time gating and ownership.
+- Risk: Auth already exists, so the danger here is overbuilding account management instead of limiting work to ownership, session transitions, and the smallest auth UX needed around planning.
 - Status: `proposed`
 
 ## Backlog Handoff
@@ -123,7 +123,7 @@ This roadmap uses your chosen north star with a `speed` bias, so it sequences on
 | Roadmap ID | Change ID | Suggested issue title | Ready for `/10x-plan` | Notes |
 | --- | --- | --- | --- | --- |
 | F-01 | seed-city-catalog-and-trip-schema | Seed one-city attraction catalog and trip persistence contract | yes | This is the only ready item and it directly unlocks the north star slice. |
-| S-01 | city-input-to-poi-pool | Turn city/date input into a suggested attraction pool | no | Depends on `F-01`. |
+| S-01 | city-input-to-poi-pool | Turn city/date input into a suggested attraction pool | no | Depends on `F-01`; implementation is now auth-first and uses live provider-backed city search and POI fetches. |
 | S-02 | bucket-list-and-day-assignment | Add bucket-list flow and day assignment timeline | no | Depends on `S-01`. |
 | S-03 | map-sync-and-day-filter | Sync planned points to the map with active-day filtering | no | Depends on `S-02`. |
 | S-04 | remove-planned-points | Support remove-only itinerary changes with immediate UI sync | no | Depends on `S-03`. |

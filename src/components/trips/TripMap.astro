@@ -1,0 +1,153 @@
+---
+import type { TripPoiRecord } from "@/types";
+import type { TripDraft } from "@/types";
+import { buildStaticTripMap } from "@/lib/trip-map";
+import TripMapSurface from "@/components/trips/TripMapSurface.astro";
+
+const {
+  trip,
+  pois,
+}: {
+  trip: TripDraft;
+  pois: TripPoiRecord[];
+} = Astro.props;
+
+const points = pois.map((poi) => ({
+  id: poi.id,
+  label: poi.name,
+  kind: "poi" as const,
+  lat: poi.lat,
+  lon: poi.lon,
+}));
+
+const previewMap = buildStaticTripMap(
+  {
+    id: "city-center",
+    label: trip.cityDisplayName,
+    kind: "city",
+    lat: trip.cityLat,
+    lon: trip.cityLon,
+  },
+  points,
+);
+
+const expandedMap = buildStaticTripMap(
+  {
+    id: "city-center",
+    label: trip.cityDisplayName,
+    kind: "city",
+    lat: trip.cityLat,
+    lon: trip.cityLon,
+  },
+  points,
+  {
+    width: 1440,
+    height: 900,
+    padding: 120,
+    maxZoom: 15,
+  },
+);
+
+const dialogId = `trip-map-dialog-${trip.id}`;
+---
+
+<section class="rounded-xl border border-white/10 bg-slate-950/70 p-5 backdrop-blur">
+  <div class="flex items-start justify-between gap-4">
+    <div>
+      <p class="text-sm font-medium tracking-[0.22em] text-cyan-300 uppercase">Map preview</p>
+      <h2 class="mt-3 text-2xl font-semibold text-white">Where the suggested places sit in the city</h2>
+    </div>
+    <div class="flex items-center gap-2">
+      <span
+        class="rounded-full border border-white/10 bg-white/5 px-3 py-1 text-xs tracking-[0.16em] text-blue-100/60 uppercase"
+      >
+        zoom {previewMap.zoom}
+      </span>
+      <button
+        type="button"
+        data-trip-map-open={dialogId}
+        class="rounded-full border border-cyan-300/30 bg-cyan-300/10 px-3 py-1 text-xs font-medium tracking-[0.16em] text-cyan-100 uppercase transition-colors hover:bg-cyan-300/20"
+      >
+        Fullscreen
+      </button>
+    </div>
+  </div>
+
+  <div class="mt-5 overflow-hidden rounded-2xl border border-white/10 bg-[#0b1220]">
+    <TripMapSurface map={previewMap} />
+  </div>
+
+  <div class="mt-4 flex flex-wrap items-center gap-3 text-xs text-blue-100/60">
+    <span>{pois.length} suggested places on the map</span>
+    <span>Center: {trip.cityDisplayName}</span>
+    <span>OpenStreetMap tiles</span>
+  </div>
+</section>
+
+<dialog
+  id={dialogId}
+  class="trip-map-dialog w-[min(96vw,1480px)] max-w-none overflow-hidden rounded-3xl border border-white/10 bg-slate-950/95 p-0 text-white shadow-2xl shadow-black/50"
+>
+  <div class="flex items-center justify-between border-b border-white/10 px-5 py-4">
+    <div>
+      <p class="text-sm font-medium tracking-[0.22em] text-cyan-300 uppercase">Expanded map</p>
+      <h3 class="mt-1 text-xl font-semibold text-white">{trip.cityName}</h3>
+    </div>
+    <button
+      type="button"
+      data-trip-map-close={dialogId}
+      class="rounded-full border border-white/10 bg-white/5 px-3 py-1 text-xs font-medium tracking-[0.16em] text-blue-100/70 uppercase transition-colors hover:bg-white/10"
+    >
+      Close
+    </button>
+  </div>
+
+  <div class="bg-[#08101d] p-4 sm:p-6">
+    <div class="overflow-hidden rounded-3xl border border-white/10 bg-[#0b1220]">
+      <TripMapSurface map={expandedMap} aspectClass="aspect-[16/10] max-h-[78vh]" />
+    </div>
+
+    <div class="mt-4 flex flex-wrap items-center gap-3 text-xs text-blue-100/60">
+      <span>{pois.length} suggested places on the map</span>
+      <span>Center: {trip.cityDisplayName}</span>
+      <span>Zoom {expandedMap.zoom}</span>
+    </div>
+  </div>
+</dialog>
+
+<script is:inline>
+  for (const button of document.querySelectorAll("[data-trip-map-open]")) {
+    button.addEventListener("click", () => {
+      const dialogId = button.getAttribute("data-trip-map-open");
+      const dialog = dialogId ? document.getElementById(dialogId) : null;
+      if (dialog instanceof HTMLDialogElement) {
+        dialog.showModal();
+      }
+    });
+  }
+
+  for (const button of document.querySelectorAll("[data-trip-map-close]")) {
+    button.addEventListener("click", () => {
+      const dialogId = button.getAttribute("data-trip-map-close");
+      const dialog = dialogId ? document.getElementById(dialogId) : null;
+      if (dialog instanceof HTMLDialogElement) {
+        dialog.close();
+      }
+    });
+  }
+
+  for (const dialog of document.querySelectorAll("dialog.trip-map-dialog")) {
+    dialog.addEventListener("click", (event) => {
+      if (event.target === dialog) {
+        dialog.close();
+      }
+    });
+  }
+</script>
+
+<style is:global>
+  dialog.trip-map-dialog::backdrop {
+    background: rgba(2, 8, 23, 0.82);
+    backdrop-filter: blur(8px);
+  }
+</style>
