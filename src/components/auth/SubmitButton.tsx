@@ -6,10 +6,12 @@ interface SubmitButtonProps {
   pendingText: string;
   icon?: ReactNode;
   children: ReactNode;
+  pendingOverride?: boolean;
 }
 
-export function SubmitButton({ pendingText, icon, children }: SubmitButtonProps) {
-  const { pending } = useFormStatus();
+export function SubmitButton({ pendingText, icon, children, pendingOverride }: SubmitButtonProps) {
+  const { pending: formPending } = useFormStatus();
+  const pending = pendingOverride ?? formPending;
 
   return (
     <Button

@@ -2,6 +2,7 @@
 import Layout from "@/layouts/Layout.astro";
 import Topbar from "@/components/Topbar.astro";
 import TripMap from "@/components/trips/TripMap.astro";
+import TripPlannerWorkspace from "@/components/trips/TripPlannerWorkspace";
 import { createClient } from "@/lib/supabase";
 import { formatTripDateRange, mapTripDay, mapTripDraft, mapTripPoi } from "@/lib/trips";
 
@@ -89,31 +90,21 @@ const pageError = Astro.url.searchParams.get("error");
               <div class="mt-6 rounded-lg border border-white/10 bg-slate-950/40 p-4">
                 <p class="text-sm font-medium text-white">Planner status</p>
                 <p class="mt-2 text-sm text-blue-100/65">
-                  The trip exists now. This slice seeds suggested attractions and shows the city map preview;
-                  bucket-list moves and day assignment come in later slices.
+                  The trip now supports bucket-list moves and day assignment in the workspace below. The map preview
+                  remains read-only until the next slice adds live itinerary sync and day filtering.
                 </p>
               </div>
             </div>
 
-            <section class="rounded-xl border border-white/10 bg-slate-950/70 p-6 backdrop-blur">
-              <div class="flex items-start justify-between gap-4">
-                <div>
-                  <p class="text-sm font-medium tracking-[0.22em] text-cyan-300 uppercase">Suggested POI pool</p>
-                  <h2 class="mt-3 text-2xl font-semibold text-white">Attractions to review for this trip</h2>
-                </div>
-                <span class="rounded-full border border-white/10 bg-white/5 px-3 py-1 text-xs tracking-[0.16em] text-blue-100/60 uppercase">
-                  {trip.poiFetchStatus}
-                </span>
-              </div>
-
+            <section>
               {pageError ? (
-                <p class="mt-4 rounded-lg border border-red-300/30 bg-red-400/10 px-3 py-2 text-sm text-red-200">
+                <p class="mb-4 rounded-lg border border-red-300/30 bg-red-400/10 px-3 py-2 text-sm text-red-200">
                   {pageError}
                 </p>
               ) : null}
 
               {trip.poiFetchStatus === "failed" ? (
-                <div class="mt-6 rounded-xl border border-red-300/20 bg-red-400/10 p-5">
+                <div class="rounded-xl border border-red-300/20 bg-red-400/10 p-5">
                   <p class="text-sm font-medium text-red-100">We could not load suggested attractions.</p>
                   <p class="mt-2 text-sm text-red-100/75">
                     {trip.poiFetchError ?? "The external POI provider failed."}
@@ -130,7 +121,7 @@ const pageError = Astro.url.searchParams.get("error");
               ) : null}
 
               {trip.poiFetchStatus !== "failed" && pois.length === 0 ? (
-                <div class="mt-6 rounded-xl border border-white/10 bg-white/5 p-5">
+                <div class="rounded-xl border border-white/10 bg-white/5 p-5">
                   <p class="text-sm font-medium text-white">No attractions found yet.</p>
                   <p class="mt-2 text-sm text-blue-100/65">
                     {trip.poiFetchError ?? "Try rerunning the fetch or adjust the selected city on a new draft trip."}
@@ -147,27 +138,7 @@ const pageError = Astro.url.searchParams.get("error");
               ) : null}
 
               {pois.length > 0 ? (
-                <div class="mt-6 grid gap-3">
-                  {pois.map((poi) => (
-                    <article class="rounded-lg border border-white/10 bg-white/5 p-4">
-                      <div class="flex items-start justify-between gap-4">
-                        <div>
-                          <h3 class="text-base font-medium text-white">{poi.name}</h3>
-                          <p class="mt-1 text-sm text-cyan-200/80">{poi.category}</p>
-                        </div>
-                        <span class="rounded-full border border-white/10 bg-slate-950/60 px-2.5 py-1 text-xs text-blue-100/55">
-                          #{poi.suggestionRank}
-                        </span>
-                      </div>
-                      <p class="mt-3 text-sm leading-6 text-blue-100/65">
-                        {poi.summary ?? "Suggested from the OpenStreetMap attraction set for this city."}
-                      </p>
-                      <p class="mt-3 text-xs text-blue-100/45">
-                        {poi.lat.toFixed(4)}, {poi.lon.toFixed(4)}
-                      </p>
-                    </article>
-                  ))}
-                </div>
+                <TripPlannerWorkspace client:load trip={trip} tripDays={tripDays} pois={pois} />
               ) : null}
             </section>
           </section>

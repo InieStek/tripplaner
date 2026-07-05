@@ -271,7 +271,12 @@ describe("dedupeSuggestedPois", () => {
   it("keeps the broader attraction when a venue and its sub-attraction share a name family", () => {
     const result = dedupeSuggestedPois([zooExhibit, zooParent]);
 
-    expect(result).toEqual([zooParent]);
+    expect(result).toEqual([
+      {
+        ...zooParent,
+        suggestionRank: 1,
+      },
+    ]);
   });
 
   it("drops obvious micro-attractions such as fountains", () => {
