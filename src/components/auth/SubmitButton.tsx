@@ -1,5 +1,4 @@
 import type { ReactNode } from "react";
-import { useFormStatus } from "react-dom";
 import { Button } from "@/components/ui/button";
 
 interface SubmitButtonProps {
@@ -10,8 +9,7 @@ interface SubmitButtonProps {
 }
 
 export function SubmitButton({ pendingText, icon, children, pendingOverride }: SubmitButtonProps) {
-  const { pending: formPending } = useFormStatus();
-  const pending = pendingOverride ?? formPending;
+  const pending = pendingOverride ?? false;
 
   return (
     <Button

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { TripDay, TripPoiRecord } from "@/types";
 import {
   applyOptimisticTripPoiUpdate,
+  buildTripPlanningSnapshot,
   buildTripWorkspaceSnapshot,
   rollbackOptimisticTripPoiUpdate,
   type TripPoiRollbackSnapshot,
@@ -29,6 +30,7 @@ function createPoi(overrides: Partial<TripPoiRecord> = {}): TripPoiRecord {
     lon: -73.9,
     suggestionRank: 1,
     rawPayload: {},
+    isCustom: false,
     ...overrides,
   };
 }
@@ -56,6 +58,79 @@ describe("buildTripWorkspaceSnapshot", () => {
         pois: [expect.objectContaining({ id: "poi-3", dayId: "day-2", status: "planned" })],
       },
     ]);
+  });
+});
+
+describe("buildTripPlanningSnapshot", () => {
+  it("derives visible map POIs for a focused day from the same canonical POI set", () => {
+    const pois = [
+      createPoi({ id: "poi-1", status: "planned", dayId: "day-1" }),
+      createPoi({ id: "poi-2", status: "planned", dayId: "day-2", suggestionRank: 2 }),
+      createPoi({ id: "poi-3", status: "bucket_list", suggestionRank: 3 }),
+    ];
+
+    const snapshot = buildTripPlanningSnapshot(tripDays, pois, {
+      activeDay: "day-2",
+      showBucketListInAllDays: false,
+    });
+
+    expect(snapshot.activeDaySection?.day.id).toBe("day-2");
+    expect(snapshot.visibleMapPois.map((poi) => poi.id)).toEqual(["poi-2"]);
+  });
+
+  it("includes bucket-list POIs only when all-days mode explicitly enables them", () => {
+    const pois = [
+      createPoi({ id: "poi-1", status: "planned", dayId: "day-1" }),
+      createPoi({ id: "poi-2", status: "planned", dayId: "day-2", suggestionRank: 2 }),
+      createPoi({ id: "poi-3", status: "bucket_list", suggestionRank: 3 }),
+    ];
+
+    const hiddenBucketList = buildTripPlanningSnapshot(tripDays, pois, {
+      activeDay: null,
+      showBucketListInAllDays: false,
+    });
+    const visibleBucketList = buildTripPlanningSnapshot(tripDays, pois, {
+      activeDay: null,
+      showBucketListInAllDays: true,
+    });
+
+    expect(hiddenBucketList.visibleMapPois.map((poi) => poi.id)).toEqual(["poi-1", "poi-2"]);
+    expect(visibleBucketList.visibleMapPois.map((poi) => poi.id)).toEqual(["poi-1", "poi-2", "poi-3"]);
+  });
+
+  it("keeps custom places out of the suggested pool while still showing them in bucket-list and planned sections", () => {
+    const pois = [
+      createPoi({ id: "poi-1", status: "suggested" }),
+      createPoi({ id: "poi-2", status: "bucket_list", suggestionRank: 2, isCustom: true }),
+      createPoi({ id: "poi-3", status: "planned", dayId: "day-1", suggestionRank: 3, isCustom: true }),
+    ];
+
+    const snapshot = buildTripWorkspaceSnapshot(tripDays, pois);
+
+    expect(snapshot.suggested.map((poi) => poi.id)).toEqual(["poi-1"]);
+    expect(snapshot.bucketList.map((poi) => poi.id)).toEqual(["poi-2"]);
+    expect(snapshot.plannedByDay[0]?.pois.map((poi) => poi.id)).toEqual(["poi-3"]);
+  });
+
+  it("removes a POI from focused day markers when it moves back to bucket_list", () => {
+    const current = [
+      createPoi({ id: "poi-1", status: "planned", dayId: "day-1" }),
+      createPoi({ id: "poi-2", status: "planned", dayId: "day-2", suggestionRank: 2 }),
+    ];
+    const movedPoi = createPoi({ id: "poi-1", status: "bucket_list", dayId: null });
+
+    const nextPois = applyOptimisticTripPoiUpdate(current, movedPoi).pois;
+    const daySnapshot = buildTripPlanningSnapshot(tripDays, nextPois, {
+      activeDay: "day-1",
+      showBucketListInAllDays: false,
+    });
+    const allDaysSnapshot = buildTripPlanningSnapshot(tripDays, nextPois, {
+      activeDay: null,
+      showBucketListInAllDays: true,
+    });
+
+    expect(daySnapshot.visibleMapPois.map((poi) => poi.id)).toEqual([]);
+    expect(allDaysSnapshot.visibleMapPois.map((poi) => poi.id)).toEqual(["poi-2", "poi-1"]);
   });
 });
 

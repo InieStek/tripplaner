@@ -35,8 +35,8 @@ export default function TripStartForm({
     suggestions: [],
   });
 
-  const submitLabel = mode === "demo" ? "Create my demo trip" : "See suggested attractions";
-  const pendingText = mode === "demo" ? "Creating demo trip..." : "Building your trip...";
+  const submitLabel = mode === "demo" ? "Save this demo trip" : "See suggested attractions";
+  const pendingText = mode === "demo" ? "Saving demo trip..." : "Building your trip...";
 
   useEffect(() => {
     if (cityQuery === selectedCity?.displayName) {
@@ -249,6 +249,12 @@ export default function TripStartForm({
       <SubmitButton pendingText={pendingText} pendingOverride={isSubmitting}>
         {submitLabel}
       </SubmitButton>
+
+      {mode === "demo" ? (
+        <p className="text-xs leading-5 text-blue-100/55">
+          Explore first, then sign in only if you want to keep this trip in your account.
+        </p>
+      ) : null}
     </form>
   );
 }

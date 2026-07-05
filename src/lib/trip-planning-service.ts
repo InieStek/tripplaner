@@ -1,9 +1,13 @@
-import type { CitySuggestion, SuggestedPoi } from "../types";
+import type { CitySuggestion, PlaceSuggestion, SuggestedPoi } from "../types";
 
 const DEFAULT_POI_FETCH_ATTEMPTS = 2;
 
 export type SearchCitiesResult =
   | { ok: true; suggestions: CitySuggestion[] }
+  | { ok: false; message: string; suggestions: [] };
+
+export type SearchPlacesResult =
+  | { ok: true; suggestions: PlaceSuggestion[] }
   | { ok: false; message: string; suggestions: [] };
 
 export type PoiSuggestionsResult =
@@ -14,6 +18,10 @@ interface SearchCitiesOptions {
   searchCities?: (query: string) => Promise<CitySuggestion[]>;
 }
 
+interface SearchPlacesOptions {
+  searchPlaces?: (query: string) => Promise<PlaceSuggestion[]>;
+}
+
 interface PoiFetchOptions {
   fetchSuggestedPois?: (city: CitySuggestion) => Promise<SuggestedPoi[]>;
   maxAttempts?: number;
@@ -22,6 +30,11 @@ interface PoiFetchOptions {
 async function searchCitiesFromProvider(query: string) {
   const { searchCities } = await import("./osm");
   return searchCities(query);
+}
+
+async function searchPlacesFromProvider(query: string) {
+  const { searchPlaces } = await import("./osm");
+  return searchPlaces(query);
 }
 
 async function fetchSuggestedPoisFromProvider(city: CitySuggestion) {
@@ -62,6 +75,29 @@ export async function searchCitiesForPlanning(
     return {
       ok: false,
       message: error instanceof Error ? error.message : "City search is temporarily unavailable.",
+      suggestions: [],
+    };
+  }
+}
+
+export async function searchPlacesForPlanning(
+  query: string,
+  options: SearchPlacesOptions = {},
+): Promise<SearchPlacesResult> {
+  const searchPlaces = options.searchPlaces ?? searchPlacesFromProvider;
+  const trimmed = query.trim();
+
+  if (trimmed.length < 2) {
+    return { ok: true, suggestions: [] };
+  }
+
+  try {
+    const suggestions = await searchPlaces(trimmed);
+    return { ok: true, suggestions };
+  } catch (error) {
+    return {
+      ok: false,
+      message: error instanceof Error ? error.message : "Place search is temporarily unavailable.",
       suggestions: [],
     };
   }

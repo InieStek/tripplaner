@@ -11,6 +11,19 @@ export interface CitySuggestion {
   sourceCategory: string;
 }
 
+export interface PlaceSuggestion {
+  query: string;
+  displayName: string;
+  name: string;
+  countryName: string | null;
+  lat: number;
+  lon: number;
+  sourceId: string;
+  sourceType: string;
+  sourceClass: string;
+  sourceCategory: string;
+}
+
 export interface SuggestedPoi {
   sourceId: string;
   sourceType: string;
@@ -49,4 +62,5 @@ export interface TripPoiRecord extends SuggestedPoi {
   tripId: string;
   status: "suggested" | "bucket_list" | "planned" | "removed";
   dayId: string | null;
+  isCustom: boolean;
 }

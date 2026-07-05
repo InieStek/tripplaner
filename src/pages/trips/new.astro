@@ -2,6 +2,7 @@
 import Topbar from "@/components/Topbar.astro";
 import TripStartForm from "@/components/trips/TripStartForm";
 import Layout from "@/layouts/Layout.astro";
+import { withNext } from "@/lib/auth-redirect";
 import { DEMO_CITY, getDefaultDemoDates } from "@/lib/trips";
 
 const isDemo = Astro.url.searchParams.get("mode") === "demo";
@@ -17,32 +18,40 @@ const demoDates = getDefaultDemoDates();
       <section class="grid gap-10 lg:grid-cols-[1.05fr_0.95fr] lg:items-start">
         <div class="space-y-6">
           <p class="text-sm font-medium tracking-[0.22em] text-cyan-300 uppercase">
-            {isDemo ? "Demo trip" : "Plan a new trip"}
+            {isDemo ? "Public demo" : "Plan a new trip"}
           </p>
           <div class="space-y-4">
             <h1 class="max-w-2xl text-4xl font-semibold tracking-tight text-white sm:text-5xl">
-              Go from a city idea to a ready-to-review attraction pool
+              {isDemo ? "Explore the NYC demo before you sign in" : "Go from a city idea to a ready-to-review trip"}
             </h1>
             <p class="max-w-xl text-base leading-7 text-blue-100/70 sm:text-lg">
-              Pick a destination, set your dates, and TripPlanner will try to create a draft trip with a first suggested
-              attraction pool. This flow is protected behind your account so the draft belongs to you from the start,
-              and provider-backed city coverage may vary.
+              {
+                isDemo
+                  ? "The demo is open to everyone. Use it to see the planner, the map, and the day flow first. Sign in only when you are ready to save your own version."
+                  : "Pick a destination, set your dates, and TripPlanner will build a draft trip that stays tied to your account once you save it."
+              }
             </p>
           </div>
 
           <div class="grid gap-4 sm:grid-cols-2">
             <div class="rounded-lg border border-white/10 bg-white/5 p-5">
-              <p class="text-sm font-medium text-white">What happens here</p>
+              <p class="text-sm font-medium text-white">What you can do now</p>
               <p class="mt-2 text-sm leading-6 text-blue-100/65">
-                When provider data is available, we create a draft trip, seed its days, and persist a snapshot of
-                suggested attractions for the selected city.
+                {
+                  isDemo
+                    ? "Review the NYC plan, compare places, and see how the workspace behaves without a login wall."
+                    : "Choose a city, set dates, and create a draft trip with a first attraction pool when provider data is available."
+                }
               </p>
             </div>
             <div class="rounded-lg border border-white/10 bg-white/5 p-5">
               <p class="text-sm font-medium text-white">What comes next</p>
               <p class="mt-2 text-sm leading-6 text-blue-100/65">
-                Later slices will turn this pool into bucket-list items, day assignments, and map-linked itinerary
-                planning.
+                {
+                  isDemo
+                    ? "Sign in when you want to save the demo trip and keep your edits in your account."
+                    : "Later phases will turn this draft into bucket-list items, day assignments, and map-linked itinerary planning."
+                }
               </p>
             </div>
           </div>
@@ -53,16 +62,171 @@ const demoDates = getDefaultDemoDates();
         >
           <div class="mb-6 space-y-2">
             <h2 class="text-2xl font-semibold text-white">
-              {isDemo ? "Start from a New York City demo" : "Plan your own trip"}
+              {isDemo ? "Public NYC demo" : "Plan your own trip"}
             </h2>
             <p class="text-sm leading-6 text-blue-100/65">
               {
                 isDemo
-                  ? "The demo entry pre-fills New York City and a 5-day date range so you can jump straight into a realistic suggested pool."
+                  ? "The demo entry pre-fills New York City and a 5-day date range so you can jump straight into the planner and save only when you're ready."
                   : "Choose a city from autocomplete, then set your trip dates to create a draft planning workspace when the provider returns a usable suggested pool."
               }
             </p>
           </div>
+
+          {
+            isDemo ? (
+              <div class="space-y-4">
+                <div class="rounded-2xl border border-cyan-300/15 bg-cyan-400/8 p-4 text-sm text-blue-100/75">
+                  Public demo access is open. You can explore it without logging in. Sign in only if you want to save a
+                  copy to your account.
+                </div>
+
+                <div class="grid gap-4 lg:grid-cols-[1.05fr_0.95fr]">
+                  <div class="rounded-[28px] border border-white/10 bg-[linear-gradient(180deg,rgba(10,18,30,0.92),rgba(8,12,22,0.88))] p-4 shadow-[0_24px_70px_-40px_rgba(34,211,238,0.35)]">
+                    <div class="flex items-center justify-between gap-3">
+                      <div>
+                        <p class="text-xs tracking-[0.22em] text-cyan-300 uppercase">My NYC Journey</p>
+                        <h3 class="mt-2 text-lg font-semibold text-white">Plan day first</h3>
+                      </div>
+                      <span class="rounded-full border border-cyan-300/15 bg-cyan-400/10 px-3 py-1 text-xs text-cyan-100">
+                        5 days
+                      </span>
+                    </div>
+
+                    <div class="mt-4 grid gap-3">
+                      <div class="rounded-2xl border border-white/10 bg-white/5 p-4">
+                        <p class="text-xs tracking-[0.18em] text-blue-100/45 uppercase">Day 1</p>
+                        <div class="mt-2 flex items-center justify-between gap-3">
+                          <div>
+                            <p class="text-sm font-medium text-white">Midtown arrival</p>
+                            <p class="mt-1 text-sm text-blue-100/65">
+                              Empire State Building, Bryant Park, nearby dinner
+                            </p>
+                          </div>
+                          <div class="flex -space-x-2">
+                            <span class="size-8 rounded-full border border-slate-900 bg-cyan-400/70" />
+                            <span class="size-8 rounded-full border border-slate-900 bg-fuchsia-400/70" />
+                          </div>
+                        </div>
+                      </div>
+                      <div class="rounded-2xl border border-white/10 bg-white/5 p-4">
+                        <p class="text-xs tracking-[0.18em] text-blue-100/45 uppercase">Day 2</p>
+                        <div class="mt-2 flex items-center justify-between gap-3">
+                          <div>
+                            <p class="text-sm font-medium text-white">Downtown + waterfront</p>
+                            <p class="mt-1 text-sm text-blue-100/65">
+                              One World Trade Center, Battery Park, ferry ride
+                            </p>
+                          </div>
+                          <div class="flex -space-x-2">
+                            <span class="size-8 rounded-full border border-slate-900 bg-emerald-400/70" />
+                            <span class="size-8 rounded-full border border-slate-900 bg-amber-300/70" />
+                          </div>
+                        </div>
+                      </div>
+                      <div class="rounded-2xl border border-white/10 bg-white/5 p-4">
+                        <p class="text-xs tracking-[0.18em] text-blue-100/45 uppercase">Day 3</p>
+                        <div class="mt-2 flex items-center justify-between gap-3">
+                          <div>
+                            <p class="text-sm font-medium text-white">Museum + park loop</p>
+                            <p class="mt-1 text-sm text-blue-100/65">MoMA, Central Park, Fifth Avenue stroll</p>
+                          </div>
+                          <div class="flex -space-x-2">
+                            <span class="size-8 rounded-full border border-slate-900 bg-blue-400/70" />
+                            <span class="size-8 rounded-full border border-slate-900 bg-purple-400/70" />
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div class="rounded-[28px] border border-cyan-300/15 bg-[radial-gradient(circle_at_top,rgba(34,211,238,0.18),rgba(6,10,18,0.96))] p-4 shadow-[0_24px_70px_-40px_rgba(59,130,246,0.34)]">
+                    <div class="flex items-center justify-between gap-3">
+                      <div>
+                        <p class="text-xs tracking-[0.22em] text-cyan-300 uppercase">Map</p>
+                        <h3 class="mt-2 text-lg font-semibold text-white">Interactive context</h3>
+                      </div>
+                      <span class="rounded-full border border-white/10 bg-white/5 px-3 py-1 text-xs text-blue-100/70">
+                        Dark tiles
+                      </span>
+                    </div>
+
+                    <div class="relative mt-4 overflow-hidden rounded-3xl border border-white/10 bg-[linear-gradient(135deg,rgba(2,6,23,0.9),rgba(15,23,42,0.75))]">
+                      <div class="absolute inset-0 [background-image:linear-gradient(rgba(148,163,184,0.16)_1px,transparent_1px),linear-gradient(90deg,rgba(148,163,184,0.16)_1px,transparent_1px)] [background-size:24px_24px] opacity-60" />
+                      <div class="absolute inset-0 bg-[radial-gradient(circle_at_30%_30%,rgba(34,211,238,0.18),transparent_24%),radial-gradient(circle_at_70%_60%,rgba(168,85,247,0.16),transparent_26%)]" />
+                      <div class="relative aspect-[16/10]">
+                        <span class="absolute top-[20%] left-[18%] size-3 rounded-full bg-cyan-300 shadow-[0_0_0_8px_rgba(34,211,238,0.12)]" />
+                        <span class="absolute top-[42%] left-[54%] size-3 rounded-full bg-fuchsia-300 shadow-[0_0_0_8px_rgba(232,121,249,0.12)]" />
+                        <span class="absolute top-[68%] left-[34%] size-3 rounded-full bg-emerald-300 shadow-[0_0_0_8px_rgba(110,231,183,0.12)]" />
+                        <span class="absolute top-[56%] left-[76%] size-3 rounded-full bg-amber-300 shadow-[0_0_0_8px_rgba(252,211,77,0.12)]" />
+                      </div>
+                    </div>
+
+                    <div class="mt-4 grid gap-3 sm:grid-cols-2">
+                      <div class="rounded-2xl border border-white/10 bg-white/5 p-4">
+                        <p class="text-xs tracking-[0.18em] text-blue-100/45 uppercase">Category</p>
+                        <p class="mt-2 text-sm font-medium text-white">Museums and parks</p>
+                        <p class="mt-2 text-sm leading-6 text-blue-100/65">
+                          Keep the best ideas visible while you compare days.
+                        </p>
+                      </div>
+                      <div class="rounded-2xl border border-white/10 bg-white/5 p-4">
+                        <p class="text-xs tracking-[0.18em] text-blue-100/45 uppercase">Category</p>
+                        <p class="mt-2 text-sm font-medium text-white">Food and sights</p>
+                        <p class="mt-2 text-sm leading-6 text-blue-100/65">
+                          Spot nearby options before you lock a route.
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="grid gap-3 sm:grid-cols-3">
+                  <div class="rounded-2xl border border-white/10 bg-white/5 p-4">
+                    <p class="text-xs tracking-[0.2em] text-blue-100/45 uppercase">Discovery</p>
+                    <p class="mt-2 text-sm font-medium text-white">Muzea</p>
+                    <p class="mt-2 text-sm leading-6 text-blue-100/65">Curated stops like MoMA and the Met.</p>
+                  </div>
+                  <div class="rounded-2xl border border-white/10 bg-white/5 p-4">
+                    <p class="text-xs tracking-[0.2em] text-blue-100/45 uppercase">Discovery</p>
+                    <p class="mt-2 text-sm font-medium text-white">Parki</p>
+                    <p class="mt-2 text-sm leading-6 text-blue-100/65">
+                      Central Park and waterfront breaks for pacing.
+                    </p>
+                  </div>
+                  <div class="rounded-2xl border border-white/10 bg-white/5 p-4">
+                    <p class="text-xs tracking-[0.2em] text-blue-100/45 uppercase">Discovery</p>
+                    <p class="mt-2 text-sm font-medium text-white">Atrakcje</p>
+                    <p class="mt-2 text-sm leading-6 text-blue-100/65">Big-name stops and neighborhood highlights.</p>
+                  </div>
+                </div>
+
+                <div class="flex flex-col gap-3 sm:flex-row">
+                  <a
+                    href={withNext("/auth/signin", "/trips/new?mode=demo")}
+                    class="inline-flex items-center justify-center rounded-lg bg-cyan-400 px-6 py-3 text-base font-medium text-slate-950 transition-colors hover:bg-cyan-300"
+                  >
+                    Sign in to save
+                  </a>
+                  <a
+                    href="/auth/signup?next=%2Ftrips%2Fnew%3Fmode%3Ddemo"
+                    class="inline-flex items-center justify-center rounded-lg border border-white/20 bg-white/5 px-6 py-3 text-base font-medium text-white transition-colors hover:bg-white/10"
+                  >
+                    Create account
+                  </a>
+                </div>
+
+                <div class="rounded-2xl border border-white/10 bg-white/5 p-4">
+                  <p class="text-xs tracking-[0.2em] text-blue-100/45 uppercase">Demo snapshot</p>
+                  <p class="mt-2 text-sm font-medium text-white">{DEMO_CITY.displayName}</p>
+                  <p class="mt-2 text-sm leading-6 text-blue-100/65">
+                    {demoDates.startDate} to {demoDates.endDate}. This public preview shows the planner shape before you
+                    save anything.
+                  </p>
+                </div>
+              </div>
+            ) : null
+          }
 
           {
             error ? (
@@ -72,13 +236,11 @@ const demoDates = getDefaultDemoDates();
             ) : null
           }
 
-          <TripStartForm
-            client:load
-            initialCity={isDemo ? DEMO_CITY : null}
-            initialStartDate={isDemo ? demoDates.startDate : ""}
-            initialEndDate={isDemo ? demoDates.endDate : ""}
-            mode={isDemo ? "demo" : "plan"}
-          />
+          {
+            isDemo ? null : (
+              <TripStartForm client:load initialCity={null} initialStartDate="" initialEndDate="" mode="plan" />
+            )
+          }
         </section>
       </section>
     </div>
