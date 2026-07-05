@@ -27,6 +27,7 @@ export default function TripStartForm({
   const [selectedCity, setSelectedCity] = useState<CitySuggestion | null>(initialCity);
   const [startDate, setStartDate] = useState(initialStartDate);
   const [endDate, setEndDate] = useState(initialEndDate);
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const [errors, setErrors] = useState<{ city?: string; dates?: string }>({});
   const [searchState, setSearchState] = useState<SearchState>({
     loading: false,
@@ -120,9 +121,17 @@ export default function TripStartForm({
       action="/api/trips"
       className="space-y-5"
       onSubmit={(event) => {
+        if (isSubmitting) {
+          event.preventDefault();
+          return;
+        }
+
         if (!validate()) {
           event.preventDefault();
+          return;
         }
+
+        setIsSubmitting(true);
       }}
       noValidate
     >
@@ -237,7 +246,9 @@ export default function TripStartForm({
 
       {errors.dates ? <p className="text-xs text-red-300">{errors.dates}</p> : null}
 
-      <SubmitButton pendingText={pendingText}>{submitLabel}</SubmitButton>
+      <SubmitButton pendingText={pendingText} pendingOverride={isSubmitting}>
+        {submitLabel}
+      </SubmitButton>
     </form>
   );
 }
