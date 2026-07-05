@@ -3,25 +3,29 @@ import { withNext } from "@/lib/auth-redirect";
 
 const { user } = Astro.locals;
 const planTripHref = withNext("/auth/signin", "/trips/new");
+const demoTripHref = "/trips/new?mode=demo";
 ---
 
 <div
-  class="mb-4 flex items-center justify-between gap-4 rounded-xl border border-white/10 bg-white/5 px-4 py-3 text-sm text-white/80"
+  class="mb-4 flex flex-col gap-4 rounded-xl border border-white/10 bg-white/5 px-4 py-3 text-sm text-white/80 sm:flex-row sm:items-center sm:justify-between"
 >
   <a href="/" class="text-base font-semibold tracking-tight text-white">TripPlanner</a>
   {
     user ? (
       <>
         <span class="truncate text-blue-100/70">{user.email}</span>
-        <div class="flex items-center gap-3">
-          <a href="/trips/new" class="text-purple-300 transition-colors hover:text-purple-100 hover:underline">
+        <div class="flex flex-wrap items-center gap-3">
+          <a href="/trips/new" class="text-cyan-300 transition-colors hover:text-cyan-100 hover:underline">
             Plan a trip
           </a>
-          <a href="/dashboard" class="text-purple-300 transition-colors hover:text-purple-100 hover:underline">
+          <a href={demoTripHref} class="text-cyan-300 transition-colors hover:text-cyan-100 hover:underline">
+            Demo
+          </a>
+          <a href="/dashboard" class="text-cyan-300 transition-colors hover:text-cyan-100 hover:underline">
             Dashboard
           </a>
           <form method="POST" action="/api/auth/signout">
-            <button type="submit" class="text-purple-300 transition-colors hover:text-purple-100 hover:underline">
+            <button type="submit" class="text-cyan-300 transition-colors hover:text-cyan-100 hover:underline">
               Sign out
             </button>
           </form>
@@ -29,14 +33,17 @@ const planTripHref = withNext("/auth/signin", "/trips/new");
       </>
     ) : (
       <>
-        <span class="text-blue-100/70">Sign in to create and keep trip drafts.</span>
-        <div class="flex gap-3">
-          <a href={planTripHref} class="text-purple-300 transition-colors hover:text-purple-100 hover:underline">
+        <span class="text-blue-100/70">Try the demo now. Sign in only when you want to save.</span>
+        <div class="flex flex-wrap gap-3">
+          <a href={demoTripHref} class="text-cyan-300 transition-colors hover:text-cyan-100 hover:underline">
+            Demo
+          </a>
+          <a href={planTripHref} class="text-cyan-300 transition-colors hover:text-cyan-100 hover:underline">
             Sign in
           </a>
           <a
             href={withNext("/auth/signup", "/trips/new")}
-            class="text-purple-300 transition-colors hover:text-purple-100 hover:underline"
+            class="text-cyan-300 transition-colors hover:text-cyan-100 hover:underline"
           >
             Sign up
           </a>

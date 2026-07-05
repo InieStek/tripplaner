@@ -136,6 +136,8 @@ export function mapTripDay(row: Record<string, unknown>) {
 
 export function mapTripPoi(row: Record<string, unknown>) {
   const dayId = typeof row.day_id === "string" || typeof row.day_id === "number" ? String(row.day_id) : null;
+  const rawPayload =
+    typeof row.raw_payload === "object" && row.raw_payload ? (row.raw_payload as Record<string, unknown>) : {};
 
   return {
     id: String(row.id),
@@ -152,8 +154,8 @@ export function mapTripPoi(row: Record<string, unknown>) {
     lat: Number(row.lat),
     lon: Number(row.lon),
     suggestionRank: Number(row.suggestion_rank),
-    rawPayload:
-      typeof row.raw_payload === "object" && row.raw_payload ? (row.raw_payload as Record<string, unknown>) : {},
+    rawPayload,
+    isCustom: rawPayload.origin === "user_created",
   } satisfies TripPoiRecord;
 }
 

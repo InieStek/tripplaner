@@ -118,7 +118,19 @@
   * {
     @apply border-border outline-ring/50;
   }
+  html {
+    color-scheme: dark;
+  }
   body {
     @apply bg-background text-foreground;
+    background-color: #050816;
+    color: #eef2ff;
+    font-family:
+      "Inter",
+      "Plus Jakarta Sans",
+      "Geist",
+      ui-sans-serif,
+      system-ui,
+      sans-serif;
   }
 }

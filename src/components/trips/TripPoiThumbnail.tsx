@@ -1,0 +1,63 @@
+import { useEffect, useState } from "react";
+import { MapPin } from "lucide-react";
+import type { TripPoiRecord } from "@/types";
+import {
+  getTripPoiDisplayAccentClass,
+  getTripPoiDisplayGroup,
+  getTripPoiDisplayGroupLabel,
+  getTripPoiThumbnailUrl,
+} from "@/components/trips/trip-poi-display";
+
+interface Props {
+  poi: TripPoiRecord;
+  compact?: boolean;
+}
+
+export default function TripPoiThumbnail({ poi, compact = false }: Props) {
+  const group = getTripPoiDisplayGroup(poi);
+  const [hasImageError, setHasImageError] = useState(false);
+  const thumbnailUrl = getTripPoiThumbnailUrl(poi);
+
+  useEffect(() => {
+    setHasImageError(false);
+  }, [thumbnailUrl]);
+
+  return (
+    <div
+      className={`relative overflow-hidden rounded-2xl border border-white/10 ${
+        compact ? "aspect-[4/3]" : "aspect-[16/10]"
+      } bg-slate-950/80`}
+    >
+      {!hasImageError ? (
+        <img
+          src={thumbnailUrl}
+          alt=""
+          loading="lazy"
+          decoding="async"
+          referrerPolicy="no-referrer"
+          className="absolute inset-0 h-full w-full object-cover"
+          onError={() => {
+            setHasImageError(true);
+          }}
+        />
+      ) : null}
+
+      <div className={`absolute inset-0 bg-gradient-to-br ${getTripPoiDisplayAccentClass(group)}`} />
+      <div className="absolute inset-0 bg-[radial-gradient(circle_at_top_left,rgba(255,255,255,0.2),transparent_48%)]" />
+
+      <div className="absolute inset-x-0 bottom-0 p-3">
+        <div className="flex items-end justify-between gap-2">
+          <div className="min-w-0">
+            <p className="truncate text-[11px] tracking-[0.2em] text-white/75 uppercase">
+              {getTripPoiDisplayGroupLabel(group)}
+            </p>
+            <p className="mt-1 truncate text-sm font-semibold text-white">{poi.name}</p>
+          </div>
+          <div className="flex size-8 shrink-0 items-center justify-center rounded-full border border-white/15 bg-slate-950/75 text-xs font-semibold text-cyan-100 shadow-lg shadow-black/20">
+            <MapPin className="size-3.5" />
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

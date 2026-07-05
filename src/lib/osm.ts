@@ -1,6 +1,7 @@
 import { OSM_CONTACT_EMAIL } from "astro:env/server";
-import type { CitySuggestion, SuggestedPoi } from "@/types";
+import type { CitySuggestion, PlaceSuggestion, SuggestedPoi } from "@/types";
 import { dedupeSuggestedPois } from "@/lib/poi-normalization-v3";
+import { getPlaceNameFromDisplayName } from "./osm-place-name";
 
 const NOMINATIM_URL = "https://nominatim.openstreetmap.org/search";
 const OVERPASS_URL = "https://overpass-api.de/api/interpreter";
@@ -173,6 +174,48 @@ export async function searchCities(query: string) {
   });
 
   return [...unique.values()].slice(0, MAX_CITY_RESULTS);
+}
+
+export async function searchPlaces(query: string) {
+  const trimmed = query.trim();
+  if (trimmed.length < 2) {
+    return [];
+  }
+
+  const response = await fetch(`${NOMINATIM_URL}?${buildSearchParams(trimmed).toString()}`, {
+    headers: buildOsmHeaders(),
+  });
+
+  if (!response.ok) {
+    throw new Error("Place search is temporarily unavailable.");
+  }
+
+  const results = (await response.json()) as NominatimResult[];
+  return results
+    .map((result) => {
+      const name = getPlaceNameFromDisplayName(result.display_name);
+      const lat = Number(result.lat);
+      const lon = Number(result.lon);
+
+      if (!name || !Number.isFinite(lat) || !Number.isFinite(lon)) {
+        return null;
+      }
+
+      return {
+        query: trimmed,
+        displayName: result.display_name,
+        name,
+        countryName: result.address?.country ?? null,
+        lat,
+        lon,
+        sourceId: String(result.osm_id),
+        sourceType: result.osm_type,
+        sourceClass: result.category,
+        sourceCategory: result.type,
+      } satisfies PlaceSuggestion;
+    })
+    .filter((suggestion): suggestion is PlaceSuggestion => suggestion !== null)
+    .slice(0, MAX_CITY_RESULTS + 2);
 }
 
 function buildPoiQuery(city: CitySuggestion) {

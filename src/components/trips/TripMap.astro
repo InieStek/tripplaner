@@ -54,8 +54,8 @@ const dialogId = `trip-map-dialog-${trip.id}`;
 <section class="rounded-xl border border-white/10 bg-slate-950/70 p-5 backdrop-blur">
   <div class="flex items-start justify-between gap-4">
     <div>
-      <p class="text-sm font-medium tracking-[0.22em] text-cyan-300 uppercase">Map preview</p>
-      <h2 class="mt-3 text-2xl font-semibold text-white">Where the suggested places sit in the city</h2>
+      <p class="text-sm font-medium tracking-[0.22em] text-cyan-300 uppercase">Legacy map</p>
+      <h2 class="mt-3 text-2xl font-semibold text-white">Suggested places in the city</h2>
     </div>
     <div class="flex items-center gap-2">
       <span
@@ -81,7 +81,7 @@ const dialogId = `trip-map-dialog-${trip.id}`;
     <span>{pois.length} suggested places on the map</span>
     <span>Center: {trip.cityDisplayName}</span>
     <span>OpenStreetMap tiles</span>
-    <span>Planner edits stay off-map until the next slice</span>
+    <span>Use the interactive planner map for zoom and pan</span>
   </div>
 </section>
 
@@ -112,6 +112,7 @@ const dialogId = `trip-map-dialog-${trip.id}`;
       <span>{pois.length} suggested places on the map</span>
       <span>Center: {trip.cityDisplayName}</span>
       <span>Zoom {expandedMap.zoom}</span>
+      <span>Legacy static fallback</span>
     </div>
   </div>
 </dialog>

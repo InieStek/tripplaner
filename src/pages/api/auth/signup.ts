@@ -1,5 +1,5 @@
 import type { APIRoute } from "astro";
-import { sanitizeNextPath } from "@/lib/auth-redirect";
+import { getAuthBaseUrl, sanitizeNextPath } from "@/lib/auth-redirect";
 import { createClient } from "@/lib/supabase";
 
 export const POST: APIRoute = async (context) => {
@@ -11,7 +11,7 @@ export const POST: APIRoute = async (context) => {
   if (!supabase) {
     return context.redirect(`/auth/signup?error=${encodeURIComponent("Supabase is not configured")}`);
   }
-  const emailRedirectTo = new URL("/api/auth/callback", context.url);
+  const emailRedirectTo = new URL("/api/auth/callback", getAuthBaseUrl(context.url));
   if (nextPath) {
     emailRedirectTo.searchParams.set("next", nextPath);
   }

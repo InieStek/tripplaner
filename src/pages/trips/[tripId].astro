@@ -1,8 +1,7 @@
 ---
 import Layout from "@/layouts/Layout.astro";
 import Topbar from "@/components/Topbar.astro";
-import TripMap from "@/components/trips/TripMap.astro";
-import TripPlannerWorkspace from "@/components/trips/TripPlannerWorkspace";
+import TripPlanningShell from "@/components/trips/TripPlanningShell";
 import { createClient } from "@/lib/supabase";
 import { formatTripDateRange, mapTripDay, mapTripDraft, mapTripPoi } from "@/lib/trips";
 
@@ -65,82 +64,72 @@ const pageError = Astro.url.searchParams.get("error");
             </a>
           </section>
         ) : (
-          <section class="grid gap-6 lg:grid-cols-[0.9fr_1.1fr]">
-            <div class="rounded-xl border border-white/10 bg-white/5 p-6 backdrop-blur">
+          <section class="space-y-6">
+            <div class="rounded-[28px] border border-cyan-300/15 bg-[linear-gradient(180deg,rgba(12,20,34,0.96),rgba(9,15,28,0.9))] p-6 shadow-[0_24px_80px_-48px_rgba(34,211,238,0.35)] backdrop-blur">
               <p class="text-sm font-medium tracking-[0.22em] text-cyan-300 uppercase">Draft trip</p>
               <h1 class="mt-3 text-3xl font-semibold text-white">{trip.cityName}</h1>
               <p class="mt-2 text-sm text-blue-100/65">{trip.cityDisplayName}</p>
               <p class="mt-5 text-sm text-blue-100/80">{formatTripDateRange(trip.startDate, trip.endDate)}</p>
 
               <div class="mt-6 grid gap-3 sm:grid-cols-2">
-                <div class="rounded-lg border border-white/10 bg-slate-950/40 p-4">
+                <div class="rounded-2xl border border-white/10 bg-slate-950/45 p-4">
                   <p class="text-xs tracking-[0.18em] text-blue-100/45 uppercase">Trip days</p>
                   <p class="mt-2 text-2xl font-semibold text-white">{tripDays.length}</p>
                 </div>
-                <div class="rounded-lg border border-white/10 bg-slate-950/40 p-4">
+                <div class="rounded-2xl border border-white/10 bg-slate-950/45 p-4">
                   <p class="text-xs tracking-[0.18em] text-blue-100/45 uppercase">Suggested places</p>
                   <p class="mt-2 text-2xl font-semibold text-white">{pois.length}</p>
                 </div>
               </div>
 
-              <div class="mt-6">
-                <TripMap trip={trip} pois={pois} />
-              </div>
-
-              <div class="mt-6 rounded-lg border border-white/10 bg-slate-950/40 p-4">
+              <div class="mt-6 rounded-2xl border border-cyan-300/12 bg-slate-950/45 p-4">
                 <p class="text-sm font-medium text-white">Planner status</p>
                 <p class="mt-2 text-sm text-blue-100/65">
-                  The trip now supports bucket-list moves and day assignment in the workspace below. The map preview
-                  remains read-only until the next slice adds live itinerary sync and day filtering.
+                  Timeline, bucket-list, custom places, and map markers now stay in sync inside one planner surface. Use
+                  the map panel for day focus, all-days review, fullscreen context, and quick custom pinning.
                 </p>
               </div>
             </div>
 
-            <section>
-              {pageError ? (
-                <p class="mb-4 rounded-lg border border-red-300/30 bg-red-400/10 px-3 py-2 text-sm text-red-200">
-                  {pageError}
+            {pageError ? (
+              <p class="rounded-lg border border-red-300/30 bg-red-400/10 px-3 py-2 text-sm text-red-200">
+                {pageError}
+              </p>
+            ) : null}
+
+            {trip.poiFetchStatus === "failed" ? (
+              <div class="rounded-xl border border-red-300/20 bg-red-400/10 p-5">
+                <p class="text-sm font-medium text-red-100">We could not load suggested attractions.</p>
+                <p class="mt-2 text-sm text-red-100/75">{trip.poiFetchError ?? "The external POI provider failed."}</p>
+                <form method="POST" action={`/api/trips/${trip.id}/retry`} class="mt-4">
+                  <button
+                    type="submit"
+                    class="rounded-lg bg-white px-4 py-2 text-sm font-medium text-slate-950 transition-colors hover:bg-cyan-100"
+                  >
+                    Retry suggested POI fetch
+                  </button>
+                </form>
+              </div>
+            ) : null}
+
+            {trip.poiFetchStatus !== "failed" && pois.length === 0 ? (
+              <div class="rounded-xl border border-white/10 bg-white/5 p-5">
+                <p class="text-sm font-medium text-white">No attractions found yet.</p>
+                <p class="mt-2 text-sm text-blue-100/65">
+                  {trip.poiFetchError ?? "Try rerunning the fetch or adjust the selected city on a new draft trip."}
                 </p>
-              ) : null}
+                <form method="POST" action={`/api/trips/${trip.id}/retry`} class="mt-4">
+                  <button
+                    type="submit"
+                    class="rounded-lg border border-white/15 bg-white/10 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-white/15"
+                  >
+                    Retry fetch
+                  </button>
+                </form>
+              </div>
+            ) : null}
 
-              {trip.poiFetchStatus === "failed" ? (
-                <div class="rounded-xl border border-red-300/20 bg-red-400/10 p-5">
-                  <p class="text-sm font-medium text-red-100">We could not load suggested attractions.</p>
-                  <p class="mt-2 text-sm text-red-100/75">
-                    {trip.poiFetchError ?? "The external POI provider failed."}
-                  </p>
-                  <form method="POST" action={`/api/trips/${trip.id}/retry`} class="mt-4">
-                    <button
-                      type="submit"
-                      class="rounded-lg bg-white px-4 py-2 text-sm font-medium text-slate-950 transition-colors hover:bg-cyan-100"
-                    >
-                      Retry suggested POI fetch
-                    </button>
-                  </form>
-                </div>
-              ) : null}
-
-              {trip.poiFetchStatus !== "failed" && pois.length === 0 ? (
-                <div class="rounded-xl border border-white/10 bg-white/5 p-5">
-                  <p class="text-sm font-medium text-white">No attractions found yet.</p>
-                  <p class="mt-2 text-sm text-blue-100/65">
-                    {trip.poiFetchError ?? "Try rerunning the fetch or adjust the selected city on a new draft trip."}
-                  </p>
-                  <form method="POST" action={`/api/trips/${trip.id}/retry`} class="mt-4">
-                    <button
-                      type="submit"
-                      class="rounded-lg border border-white/15 bg-white/10 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-white/15"
-                    >
-                      Retry fetch
-                    </button>
-                  </form>
-                </div>
-              ) : null}
-
-              {pois.length > 0 ? (
-                <TripPlannerWorkspace client:load trip={trip} tripDays={tripDays} pois={pois} />
-              ) : null}
-            </section>
+            <TripPlanningShell client:load trip={trip} tripDays={tripDays} pois={pois} />
           </section>
         )
       }
