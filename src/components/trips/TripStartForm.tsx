@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { CalendarDays, LoaderCircle, MapPin, Search } from "lucide-react";
 import { FormField } from "@/components/auth/FormField";
 import { SubmitButton } from "@/components/auth/SubmitButton";
@@ -38,48 +38,51 @@ export default function TripStartForm({
   const pendingText = mode === "demo" ? "Creating demo trip..." : "Building your trip...";
 
   useEffect(() => {
-    if (selectedCity && cityQuery === selectedCity.displayName) {
+    if (cityQuery === selectedCity?.displayName) {
       return;
     }
 
-    if (cityQuery.trim().length < 2) {
-      setSearchState((prev) => ({ ...prev, loading: false, error: null, suggestions: [] }));
+    const trimmedCityQuery = cityQuery.trim();
+
+    if (trimmedCityQuery.length < 2) {
       return;
     }
 
     const controller = new AbortController();
-    const timeout = window.setTimeout(async () => {
-      setSearchState((prev) => ({ ...prev, loading: true, error: null }));
+    const timeout = window.setTimeout(() => {
+      void (async () => {
+        setSearchState((prev) => ({ ...prev, loading: true, error: null }));
 
-      try {
-        const response = await fetch(`/api/cities/search?q=${encodeURIComponent(cityQuery.trim())}`, {
-          signal: controller.signal,
-          headers: {
-            Accept: "application/json",
-          },
-        });
+        try {
+          const response = await fetch(`/api/cities/search?q=${encodeURIComponent(trimmedCityQuery)}`, {
+            signal: controller.signal,
+            headers: {
+              Accept: "application/json",
+            },
+          });
 
-        if (!response.ok) {
-          throw new Error("City search is temporarily unavailable.");
+          if (!response.ok) {
+            throw new Error("City search is temporarily unavailable.");
+          }
+
+          const payload = (await response.json()) as { suggestions?: CitySuggestion[] };
+          setSearchState({
+            loading: false,
+            error: null,
+            suggestions: payload.suggestions ?? [],
+          });
+        } catch (error) {
+          if (controller.signal.aborted) {
+            return;
+          }
+
+          setSearchState({
+            loading: false,
+            error: error instanceof Error ? error.message : "City search is temporarily unavailable.",
+            suggestions: [],
+          });
         }
-
-        const payload = (await response.json()) as { suggestions?: CitySuggestion[] };
-        setSearchState({
-          loading: false,
-          error: null,
-          suggestions: payload.suggestions ?? [],
-        });
-      } catch (error) {
-        if (controller.signal.aborted) {
-          return;
-        }
-
-        setSearchState({
-          loading: false,
-          error: error instanceof Error ? error.message : "City search is temporarily unavailable.",
-          suggestions: [],
-        });
-      }
+      })();
     }, 250);
 
     return () => {
@@ -88,10 +91,7 @@ export default function TripStartForm({
     };
   }, [cityQuery, selectedCity]);
 
-  const selectedCityPayload = useMemo(
-    () => (selectedCity ? JSON.stringify(selectedCity) : ""),
-    [selectedCity],
-  );
+  const selectedCityPayload = useMemo(() => (selectedCity ? JSON.stringify(selectedCity) : ""), [selectedCity]);
 
   function clearError(field: "city" | "dates") {
     setErrors((prev) => ({ ...prev, [field]: undefined }));
@@ -115,7 +115,17 @@ export default function TripStartForm({
   }
 
   return (
-    <form method="POST" action="/api/trips" className="space-y-5" onSubmit={(event) => !validate() && event.preventDefault()} noValidate>
+    <form
+      method="POST"
+      action="/api/trips"
+      className="space-y-5"
+      onSubmit={(event) => {
+        if (!validate()) {
+          event.preventDefault();
+        }
+      }}
+      noValidate
+    >
       {selectedCity ? <input type="hidden" name="citySelection" value={selectedCityPayload} /> : null}
 
       <div>
@@ -127,6 +137,11 @@ export default function TripStartForm({
           onChange={(value) => {
             setCityQuery(value);
             setSelectedCity(null);
+            setSearchState({
+              loading: false,
+              error: null,
+              suggestions: [],
+            });
             clearError("city");
           }}
           placeholder="Search for a city"
@@ -192,7 +207,7 @@ export default function TripStartForm({
                 setStartDate(event.target.value);
                 clearError("dates");
               }}
-              className="w-full rounded-lg border border-white/20 bg-white/10 px-3 py-2 pl-10 text-white focus:outline-none focus:ring-2 focus:ring-cyan-400"
+              className="w-full rounded-lg border border-white/20 bg-white/10 px-3 py-2 pl-10 text-white focus:ring-2 focus:ring-cyan-400 focus:outline-none"
             />
           </div>
         </div>
@@ -214,7 +229,7 @@ export default function TripStartForm({
                 setEndDate(event.target.value);
                 clearError("dates");
               }}
-              className="w-full rounded-lg border border-white/20 bg-white/10 px-3 py-2 pl-10 text-white focus:outline-none focus:ring-2 focus:ring-cyan-400"
+              className="w-full rounded-lg border border-white/20 bg-white/10 px-3 py-2 pl-10 text-white focus:ring-2 focus:ring-cyan-400 focus:outline-none"
             />
           </div>
         </div>

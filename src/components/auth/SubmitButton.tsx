@@ -24,7 +24,7 @@ export function SubmitButton({ pendingText, icon, children }: SubmitButtonProps)
         </span>
       ) : (
         <span className="flex items-center gap-2">
-          {icon ? icon : null}
+          {icon ?? null}
           {children}
         </span>
       )}
