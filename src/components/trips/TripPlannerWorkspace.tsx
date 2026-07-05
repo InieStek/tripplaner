@@ -82,18 +82,6 @@ export default function TripPlannerWorkspace({
   const activePickerRef = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
-    if (!mobileMode) {
-      return;
-    }
-
-    setSectionState({
-      bucket: mobileMode === "discover",
-      suggested: mobileMode === "discover",
-      days: Object.fromEntries(tripDays.map((day) => [day.id, mobileMode === "plan"])),
-    });
-  }, [mobileMode, tripDays]);
-
-  useEffect(() => {
     if (!pickerState) {
       return;
     }
@@ -128,6 +116,11 @@ export default function TripPlannerWorkspace({
       },
     }));
   }
+
+  const isDiscoverView = mobileMode === "discover";
+  const isPlanView = mobileMode === "plan";
+  const isBucketSectionOpen = mobileMode ? isDiscoverView : sectionState.bucket;
+  const isSuggestedSectionOpen = mobileMode ? isDiscoverView : sectionState.suggested;
 
   function renderPoiCard(poi: TripPoiRecord, context: PoiCardContext) {
     const isPending = pendingByPoiId[poi.id] ?? false;
@@ -177,7 +170,8 @@ export default function TripPlannerWorkspace({
   ) {
     const grouped = groupTripPoisByDisplayGroup(pois);
     const availableGroups = POI_DISPLAY_ORDER.filter((group) => grouped[group].length > 0);
-    const visibleGroups = activeGroupFilter === "all" ? availableGroups : [activeGroupFilter].filter((group) => grouped[group].length > 0);
+    const visibleGroups =
+      activeGroupFilter === "all" ? availableGroups : [activeGroupFilter].filter((group) => grouped[group].length > 0);
 
     const filterButtons = (
       <div className="flex flex-wrap gap-2">
@@ -288,7 +282,7 @@ export default function TripPlannerWorkspace({
       </div>
 
       <div className="mt-6 grid gap-6 xl:grid-cols-2">
-        <section className={mobileMode === "plan" ? "hidden space-y-4 lg:block" : "space-y-4"}>
+        <section className="space-y-4">
           <div className="rounded-3xl border border-amber-300/18 bg-[linear-gradient(180deg,rgba(251,191,36,0.12),rgba(15,23,42,0.18))] p-4">
             <div className="flex items-start justify-between gap-4">
               <div>
@@ -312,7 +306,7 @@ export default function TripPlannerWorkspace({
               </div>
             </div>
 
-            {sectionState.bucket ? (
+            {isBucketSectionOpen ? (
               snapshot.bucketList.length > 0 ? (
                 <div className="mt-4">
                   {renderGroupedPoiSections(
@@ -357,7 +351,7 @@ export default function TripPlannerWorkspace({
               </div>
             </div>
 
-            {sectionState.suggested ? (
+            {isSuggestedSectionOpen ? (
               <div className="mt-4">
                 {renderGroupedPoiSections(
                   snapshot.suggested,
@@ -374,7 +368,13 @@ export default function TripPlannerWorkspace({
           </div>
         </section>
 
-        <section className={mobileMode === "discover" ? "hidden rounded-3xl border border-emerald-300/18 bg-[linear-gradient(180deg,rgba(16,185,129,0.12),rgba(15,23,42,0.18))] p-4 lg:block" : "rounded-3xl border border-emerald-300/18 bg-[linear-gradient(180deg,rgba(16,185,129,0.12),rgba(15,23,42,0.18))] p-4"}>
+        <section
+          className={
+            mobileMode === "discover"
+              ? "hidden rounded-3xl border border-emerald-300/18 bg-[linear-gradient(180deg,rgba(16,185,129,0.12),rgba(15,23,42,0.18))] p-4 lg:block"
+              : "rounded-3xl border border-emerald-300/18 bg-[linear-gradient(180deg,rgba(16,185,129,0.12),rgba(15,23,42,0.18))] p-4"
+          }
+        >
           <div className="flex items-start justify-between gap-4">
             <div>
               <p className="text-sm font-medium tracking-[0.22em] text-emerald-200 uppercase">Day timeline</p>
@@ -387,15 +387,15 @@ export default function TripPlannerWorkspace({
 
           <div className="mt-4 grid gap-4">
             {snapshot.plannedByDay.map((section) => (
-                <TripPlannerDaySection
-                  key={section.day.id}
-                  isActive={activeDay === section.day.id}
-                  isExpanded={sectionState.days[section.day.id] ?? false}
-                  onActivate={onActiveDayChange}
-                  previewPois={section.pois}
-                  section={section}
-                  onToggle={toggleDaySection}
-                >
+              <TripPlannerDaySection
+                key={section.day.id}
+                isActive={activeDay === section.day.id}
+                isExpanded={mobileMode ? isPlanView : (sectionState.days[section.day.id] ?? false)}
+                onActivate={onActiveDayChange}
+                previewPois={section.pois}
+                section={section}
+                onToggle={toggleDaySection}
+              >
                 {section.pois.length > 0 ? (
                   <div className="mt-4 grid gap-3">{section.pois.map((poi) => renderPoiCard(poi, "planned"))}</div>
                 ) : (

@@ -6,7 +6,7 @@ describe("TripPlanningShell source contracts", () => {
   it("keeps planner workspace and map panel inside one shared shell", () => {
     const shellSource = readFileSync(resolve("src/components/trips/TripPlanningShell.tsx"), "utf8");
 
-    expect(shellSource).toContain("const [mobileView, setMobileView] = useState<MobilePlannerView>(\"plan\");");
+    expect(shellSource).toContain('const [mobileView, setMobileView] = useState<MobilePlannerView>("plan");');
     expect(shellSource).toContain("Plan day first");
     expect(shellSource).toContain("Discover");
     expect(shellSource).toContain("Map");
@@ -16,7 +16,9 @@ describe("TripPlanningShell source contracts", () => {
     expect(shellSource).toContain(
       "const [tripMapViewport, setTripMapViewport] = useState<TripMapViewport | null>(null);",
     );
-    expect(shellSource).toContain("mobileMode={mobileView === \"discover\" ? \"discover\" : \"plan\"}");
+    expect(shellSource).toContain(
+      'mobileMode={isCompactLayout ? (mobileView === "discover" ? "discover" : "plan") : undefined}',
+    );
     expect(shellSource).toContain("visibleMapPoiIds={visibleMapPoiIds}");
     expect(shellSource).toContain("onCreateCustomPlace={createCustomPlace}");
     expect(shellSource).toContain("setPois((current) => upsertTripPoi(current, payload.poi));");

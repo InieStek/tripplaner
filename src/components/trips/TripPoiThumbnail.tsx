@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { MapPin } from "lucide-react";
 import type { TripPoiRecord } from "@/types";
 import {
@@ -15,12 +15,8 @@ interface Props {
 
 export default function TripPoiThumbnail({ poi, compact = false }: Props) {
   const group = getTripPoiDisplayGroup(poi);
-  const [hasImageError, setHasImageError] = useState(false);
+  const [failedThumbnailUrl, setFailedThumbnailUrl] = useState<string | null>(null);
   const thumbnailUrl = getTripPoiThumbnailUrl(poi);
-
-  useEffect(() => {
-    setHasImageError(false);
-  }, [thumbnailUrl]);
 
   return (
     <div
@@ -28,7 +24,7 @@ export default function TripPoiThumbnail({ poi, compact = false }: Props) {
         compact ? "aspect-[4/3]" : "aspect-[16/10]"
       } bg-slate-950/80`}
     >
-      {!hasImageError ? (
+      {failedThumbnailUrl !== thumbnailUrl ? (
         <img
           src={thumbnailUrl}
           alt=""
@@ -37,7 +33,7 @@ export default function TripPoiThumbnail({ poi, compact = false }: Props) {
           referrerPolicy="no-referrer"
           className="absolute inset-0 h-full w-full object-cover"
           onError={() => {
-            setHasImageError(true);
+            setFailedThumbnailUrl(thumbnailUrl);
           }}
         />
       ) : null}

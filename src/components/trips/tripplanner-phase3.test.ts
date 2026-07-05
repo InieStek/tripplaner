@@ -19,7 +19,7 @@ describe("TripPlanner phase 3 source contracts", () => {
     expect(workspaceSource).toContain("groupTripPoisByDisplayGroup");
     expect(workspaceSource).toContain("bucketGroupFilter");
     expect(workspaceSource).toContain("suggestedGroupFilter");
-    expect(workspaceSource).toContain('All');
+    expect(workspaceSource).toContain("All");
     expect(workspaceSource).toContain('"viewpoint"');
     expect(workspaceSource).toContain('"bridge"');
     expect(workspaceSource).toContain("previewPois={section.pois}");

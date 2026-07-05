@@ -5,9 +5,10 @@ const mode = Astro.url.searchParams.get("mode");
 
 const content =
   mode === "signin"
-  ? {
+    ? {
         heading: "Check your email",
-        description: "We sent a Magic Link to finish signing in and save your trip. Open it on this device to continue.",
+        description:
+          "We sent a Magic Link to finish signing in and save your trip. Open it on this device to continue.",
       }
     : {
         heading: "Check your email",

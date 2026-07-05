@@ -1,4 +1,4 @@
-import { startTransition, useMemo, useState } from "react";
+import { startTransition, useMemo, useState, useSyncExternalStore } from "react";
 import { Blocks, MapPinned, NotebookText } from "lucide-react";
 import TripPlannerMapPanel from "@/components/trips/TripPlannerMapPanel";
 import TripPlannerWorkspace from "@/components/trips/TripPlannerWorkspace";
@@ -32,6 +32,25 @@ interface PickerState {
 
 type MobilePlannerView = "plan" | "discover" | "map";
 
+function useCompactLayout() {
+  return useSyncExternalStore(
+    (onStoreChange) => {
+      if (typeof window === "undefined") {
+        return () => undefined;
+      }
+
+      const media = window.matchMedia("(max-width: 1023px)");
+      media.addEventListener("change", onStoreChange);
+
+      return () => {
+        media.removeEventListener("change", onStoreChange);
+      };
+    },
+    () => (typeof window !== "undefined" ? window.matchMedia("(max-width: 1023px)").matches : false),
+    () => false,
+  );
+}
+
 function mutationErrorMessage(payload: { error?: string } | MutationResponse) {
   return "error" in payload && typeof payload.error === "string"
     ? payload.error
@@ -42,6 +61,7 @@ export default function TripPlanningShell({ trip, tripDays, pois: initialPois }:
   const [pois, setPois] = useState(initialPois);
   const [activeDay, setActiveDay] = useState<TripPlanningActiveDay>(null);
   const [mobileView, setMobileView] = useState<MobilePlannerView>("plan");
+  const isCompactLayout = useCompactLayout();
   const [showBucketListInAllDays, setShowBucketListInAllDays] = useState(false);
   const [pendingByPoiId, setPendingByPoiId] = useState<Record<string, boolean>>({});
   const [errorByPoiId, setErrorByPoiId] = useState<Record<string, string | null>>({});
@@ -257,7 +277,7 @@ export default function TripPlanningShell({ trip, tripDays, pois: initialPois }:
           errorByPoiId={errorByPoiId}
           pickerState={pickerState}
           visibleMapPoiIds={visibleMapPoiIds}
-          mobileMode={mobileView === "discover" ? "discover" : "plan"}
+          mobileMode={isCompactLayout ? (mobileView === "discover" ? "discover" : "plan") : undefined}
           onActiveDayChange={setActiveDay}
           onAssignToDay={assignToDay}
           onMoveToBucketList={moveToBucketList}

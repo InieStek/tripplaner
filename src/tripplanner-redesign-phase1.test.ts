@@ -26,12 +26,14 @@ describe("tripplanner redesign phase 1 contracts", () => {
     const googleAuthSource = readFileSync(resolve("src/pages/api/auth/google.ts"), "utf8");
     const emailAuthSource = readFileSync(resolve("src/pages/api/auth/signin.ts"), "utf8");
 
-    expect(tripsApiSource).toContain('return context.redirect("/auth/signin?error=Sign%20in%20to%20start%20planning");');
-    expect(tripsApiSource).toContain('if (!context.locals.user) {');
+    expect(tripsApiSource).toContain(
+      'return context.redirect("/auth/signin?error=Sign%20in%20to%20start%20planning");',
+    );
+    expect(tripsApiSource).toContain("if (!context.locals.user) {");
     expect(middlewareSource).toContain('context.url.pathname !== "/trips/new"');
     expect(middlewareSource).not.toContain('const PROTECTED_ROUTES = ["/dashboard", "/trips"];');
-    expect(googleAuthSource).toContain('getAuthBaseUrl(context.url)');
-    expect(emailAuthSource).toContain('getAuthBaseUrl(context.url)');
+    expect(googleAuthSource).toContain("getAuthBaseUrl(context.url)");
+    expect(emailAuthSource).toContain("getAuthBaseUrl(context.url)");
   });
 
   it("updates the auth screens to explain that sign-in is for saving", () => {

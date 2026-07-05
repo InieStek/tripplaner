@@ -9,7 +9,7 @@ describe("TripPlanner phase 4 source contracts", () => {
 
     expect(surfaceSource).toContain("cartodb-basemaps-a.global.ssl.fastly.net/dark_all");
     expect(surfaceSource).toContain("Loading dark map...");
-    expect(surfaceSource).toContain("aria-label=\"Interactive trip map\"");
+    expect(surfaceSource).toContain('aria-label="Interactive trip map"');
     expect(staticMapSource).toContain("cartodb-basemaps-a.global.ssl.fastly.net/dark_all");
   });
 

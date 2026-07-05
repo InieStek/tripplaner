@@ -180,7 +180,7 @@ export default function TripCustomPlaceCreator({ tripDays, onCreateCustomPlace }
                   type="button"
                   className="flex w-full items-start gap-3 border-b border-white/8 px-4 py-3 text-left transition-colors last:border-b-0 hover:bg-white/5"
                   onClick={() => {
-                  setSelectedPlace(suggestion);
+                    setSelectedPlace(suggestion);
                     setQuery(suggestion.name);
                     setSearchState((prev) => ({ ...prev, suggestions: [] }));
                     setCreateError(null);
