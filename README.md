@@ -1,188 +1,107 @@
-# 10x Astro Starter
+# TripPlanner
 
-![](./public/template.png)
+TripPlanner is a trip planning web app built around one fast loop: enter a city and travel dates, review suggested places, then build a day-by-day itinerary with map context.
 
-A modern, opinionated starter template for building fast, accessible web applications.
+Production: `https://tripplanner.michal001d9.workers.dev`
 
-## Tech Stack
+## Stack
 
-- [Astro](https://astro.build/) v6 - Modern web framework with server-first rendering
-- [React](https://react.dev/) v19 - UI library for interactive components
-- [TypeScript](https://www.typescriptlang.org/) v5 - Type-safe JavaScript
-- [Tailwind CSS](https://tailwindcss.com/) v4 - Utility-first CSS framework
-- [Supabase](https://supabase.com/) - Authentication and backend-as-a-service
-- [Cloudflare Workers](https://workers.cloudflare.com/) - Edge deployment runtime
+- Astro 6 SSR with React 19 islands
+- TypeScript
+- Tailwind CSS 4
+- Supabase Auth
+- Cloudflare Workers via Wrangler
 
-## Prerequisites
+## Requirements
 
-- Node.js v22.14.0 (as specified in `.nvmrc`)
-- npm (comes with Node.js)
+- Node.js `22.14.0` or another compatible Node 22 runtime
+- npm
 
-## Getting Started
+## Local development
 
-1. Clone the repository:
-
-```bash
-git clone https://github.com/przeprogramowani/10x-astro-starter.git
-cd 10x-astro-starter
-```
-
-2. Install dependencies:
+1. Install dependencies:
 
 ```bash
 npm install
 ```
 
-3. Set up Supabase and configure environment variables — see [Supabase Configuration](#supabase-configuration) below.
-
-4. Create a `.dev.vars` file for local Cloudflare dev secrets:
+2. Create local env files from the example:
 
 ```bash
+cp .env.example .env
 cp .env.example .dev.vars
 ```
 
-5. Run the development server:
+3. Set:
+
+```bash
+SUPABASE_URL=https://<project-ref>.supabase.co
+SUPABASE_KEY=<anon-or-publishable-key>
+```
+
+4. Run the app:
 
 ```bash
 npm run dev
 ```
 
-## Available Scripts
+## Scripts
 
-- `npm run dev` - Start development server (Cloudflare workerd runtime)
-- `npm run build` - Build for production
-- `npm run preview` - Preview production build
-- `npm run lint` - Run ESLint with type-checked rules
-- `npm run lint:fix` - Auto-fix ESLint issues
-- `npm run format` - Run Prettier
+- `npm run dev` - local development server
+- `npm run build` - production build
+- `npm run preview` - local production preview
+- `npm run lint` - ESLint
+- `npm run lint:fix` - ESLint autofix
+- `npm run format` - Prettier
 
-## Project Structure
+## Auth setup
 
-```md
-.
-├── src/
-│ ├── layouts/ # Astro layouts
-│ ├── pages/ # Astro pages
-│ │ └── api/ # API endpoints
-│ ├── components/ # UI components (Astro & React)
-│ └── assets/ # Static assets
-├── public/ # Public assets
-├── wrangler.jsonc # Cloudflare Workers config
-```
+TripPlanner uses passwordless auth:
 
-## Supabase Configuration
+- Magic Link on `/auth/signin` and `/auth/signup`
+- Google OAuth through `/api/auth/google`
 
-This project uses [Supabase](https://supabase.com/) for authentication. Environment variables are declared via Astro's `astro:env` schema and are treated as **server-only secrets** — they are never exposed to the client.
+For local Supabase auth, align redirect URLs with the app:
 
-### First-time setup (local, no cloud project needed)
-
-Requires [Docker](https://www.docker.com/) and ~7 GB RAM.
-
-1. Create your `.env` file:
-
-```bash
-cp .env.example .env
-```
-
-2. Initialize the local Supabase project (creates a `supabase/` config folder):
-
-```bash
-npx supabase init
-```
-
-3. Start the local stack (downloads Docker images on first run):
-
-```bash
-npx supabase start
-```
-
-4. Copy the credentials printed by the CLI into your `.env` and `.dev.vars`:
-
-```
-SUPABASE_URL=http://127.0.0.1:54321
-SUPABASE_KEY=<anon key from CLI output>
-```
-
-5. To stop the stack when done:
-
-```bash
-npx supabase stop
-```
-
-The local Studio UI is available at `http://localhost:54323`.
-
-No database tables or migrations are required — this project uses Supabase Auth's built-in `auth.users` table only.
-
-### Using a cloud Supabase project instead
-
-If you prefer to use a hosted Supabase project, add these variables to your `.env` and `.dev.vars` files:
-
-| Variable       | Description                                                |
-| -------------- | ---------------------------------------------------------- |
-| `SUPABASE_URL` | Project URL from Supabase dashboard → Settings → API       |
-| `SUPABASE_KEY` | `anon` public key from Supabase dashboard → Settings → API |
-
-```
-SUPABASE_URL=https://<project-ref>.supabase.co
-SUPABASE_KEY=<anon-key>
-```
-
-### Passwordless auth in local development
-
-This starter uses passwordless auth:
-
-- Magic Link via the email form on `/auth/signin` and `/auth/signup`
-- Google OAuth via `/api/auth/google`
-
-For local Supabase development, set auth redirect URLs to the Astro app origin and callback route:
-
-`	ext
-site_url = http://127.0.0.1:4321
+```toml
+site_url = "http://127.0.0.1:4321"
 additional_redirect_urls = [
-  http://127.0.0.1:4321/api/auth/callback,
-  http://localhost:4321/api/auth/callback
+  "http://127.0.0.1:4321/api/auth/callback",
+  "http://localhost:4321/api/auth/callback"
 ]
-`
+```
 
-Hosted Supabase must mirror the same callback path for Magic Link and Google OAuth, using the final deployed Worker URL.
+For hosted Supabase, add the production callback URL:
 
-### Auth routes
-
-| Route                 | Description                                                             |
-| --------------------- | ----------------------------------------------------------------------- |
-| `/auth/signin`        | Magic Link sign-in form with Google OAuth entry point                   |
-| `/auth/signup`        | Account creation form with Magic Link and Google OAuth entry point      |
-| `/auth/check-email`   | Post-submit "check your inbox" page for Magic Link flows                |
-| `/api/auth/callback`  | Supabase auth callback for Magic Link and Google OAuth session exchange |
-| `/dashboard`          | Example protected page (redirects to `/auth/signin` if unauthenticated) |
-
-Route protection is handled in `src/middleware.ts`. Add paths to the `PROTECTED_ROUTES` array there to require authentication.
+```text
+https://tripplanner.michal001d9.workers.dev/api/auth/callback
+```
 
 ## Deployment
 
-This project deploys to [Cloudflare Workers](https://workers.cloudflare.com/).
-
-1. Build the project:
+Build:
 
 ```bash
 npm run build
 ```
 
-2. Deploy with Wrangler:
+Deploy:
 
 ```bash
 npx wrangler deploy
 ```
 
-Set `SUPABASE_URL` and `SUPABASE_KEY` as secrets in your Cloudflare dashboard or via `npx wrangler secret put`.
+Set `SUPABASE_URL` and `SUPABASE_KEY` as Cloudflare Worker secrets before deploying.
 
 ## CI
 
-GitHub Actions runs lint + build on every push and PR to `master`. Configure `SUPABASE_URL` and `SUPABASE_KEY` as repository secrets in GitHub for the build step.
+GitHub Actions runs `npm ci`, `npx astro sync`, `npm run lint`, and `npm run build` on pushes and pull requests targeting `master`.
 
-## License
+For the build step, configure these repository secrets:
 
-MIT
+- `SUPABASE_URL`
+- `SUPABASE_KEY`
 
+## Roadmap
 
-
+The public product roadmap lives in [context/foundation/roadmap.md](context/foundation/roadmap.md). It describes the MVP sequence from the first data contract through the city-input to suggested-POI flow and the later save/auth gate.

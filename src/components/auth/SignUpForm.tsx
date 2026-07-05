@@ -7,9 +7,10 @@ import { Button } from "@/components/ui/button";
 
 interface Props {
   serverError?: string | null;
+  nextPath?: string | null;
 }
 
-export default function SignUpForm({ serverError }: Props) {
+export default function SignUpForm({ serverError, nextPath }: Props) {
   const [email, setEmail] = useState("");
   const [errors, setErrors] = useState<{ email?: string }>({});
 
@@ -38,6 +39,7 @@ export default function SignUpForm({ serverError }: Props) {
 
   return (
     <form method="POST" action="/api/auth/signup" className="space-y-4" onSubmit={handleSubmit} noValidate>
+      {nextPath ? <input type="hidden" name="next" value={nextPath} /> : null}
       <FormField
         id="email"
         type="email"
@@ -72,7 +74,9 @@ export default function SignUpForm({ serverError }: Props) {
         variant="outline"
         className="w-full rounded-lg border-white/20 bg-white/5 text-white hover:bg-white/10 hover:text-white"
       >
-        <a href="/api/auth/google">Continue with Google</a>
+        <a href={nextPath ? `/api/auth/google?next=${encodeURIComponent(nextPath)}` : "/api/auth/google"}>
+          Continue with Google
+        </a>
       </Button>
     </form>
   );

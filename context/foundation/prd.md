@@ -65,8 +65,8 @@ The tourist reaches for TripPlanner while preparing an itinerary for a specific 
 
 ## Functional Requirements
 
-- FR-001: Tourist can log in with passwordless identity or Magic Link when they choose to save a trip. Priority: must-have
-  > Socrates: Counter-argument considered: upfront login kills activation. Resolution: revised; users can play in a local sandbox first, and login is required only when they save a trip.
+- FR-001: Tourist can log in with passwordless identity or Magic Link before creating and saving a persisted trip. Priority: must-have
+  > Socrates: Counter-argument considered: upfront login kills activation. Resolution: current MVP implementation is auth-first for the persisted planner flow, while the NYC demo remains the low-friction entry point.
 - FR-002: Tourist can start from a demo trip or create a trip by entering city and dates. Priority: must-have
   > Socrates: Counter-argument considered: entering fields before seeing value creates friction. Resolution: revised; a "See Demo: NYC in 5 Days" entry point should deliver the first aha moment before asking for inputs.
 - FR-003: Tourist can see a suggested pool of attractions for the selected city. Priority: must-have
@@ -83,6 +83,12 @@ The tourist reaches for TripPlanner while preparing an itinerary for a specific 
   > Socrates: Counter-argument considered: rendering every trip item at once creates visual clutter. Resolution: kept with FR-009; map markers must work with day filtering.
 - FR-009: Tourist can filter map markers to display only points scheduled for the currently selected day, with a Show All Days option. Priority: must-have
   > Socrates: Counter-argument considered: day filtering could hide useful cross-day route context. Resolution: stands; day filtering is mandatory for map clarity, and cross-day context is preserved through a Show All Days toggle.
+
+## Implementation Notes
+
+- Current `S-01` implementation is auth-first: the trip-start flow is protected before a draft trip is created.
+- Current `S-01` implementation uses live OpenStreetMap-backed city search and suggested POI fetches rather than a curated local starter dataset.
+- These notes describe the present implementation baseline for planning follow-up slices; they do not replace the broader product intent elsewhere in this PRD.
 
 ## Non-Functional Requirements
 
@@ -101,11 +107,11 @@ The tourist encounters the rule through the planning loop: start from a destinat
 
 ## Access Control
 
-TripPlanner uses passwordless authentication only when the tourist chooses to save a trip: third-party identity login and Magic Link. There is no password-based login, password reset flow, or password validation flow in the MVP.
+TripPlanner uses passwordless authentication for the persisted planner flow: third-party identity login and Magic Link. There is no password-based login, password reset flow, or password validation flow in the MVP.
 
 All authenticated users have the same role. A user can only see and edit trips that belong to their own account.
 
-Tourists can try the planning loop in a local sandbox before logging in. Login is required when saving a trip so persisted itineraries belong to a real account.
+Tourists can still explore the product through the NYC demo entry point before committing to their own trip, but creating or retrying a persisted trip requires login so itinerary data always belongs to a real account.
 
 ## Non-Goals
 

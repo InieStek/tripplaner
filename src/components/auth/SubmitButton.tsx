@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 
 interface SubmitButtonProps {
   pendingText: string;
-  icon: ReactNode;
+  icon?: ReactNode;
   children: ReactNode;
 }
 
@@ -24,7 +24,7 @@ export function SubmitButton({ pendingText, icon, children }: SubmitButtonProps)
         </span>
       ) : (
         <span className="flex items-center gap-2">
-          {icon}
+          {icon ? icon : null}
           {children}
         </span>
       )}

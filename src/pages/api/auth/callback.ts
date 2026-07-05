@@ -1,8 +1,10 @@
 import type { APIRoute } from "astro";
+import { sanitizeNextPath } from "@/lib/auth-redirect";
 import { createClient } from "@/lib/supabase";
 
 export const GET: APIRoute = async (context) => {
   const code = context.url.searchParams.get("code");
+  const nextPath = sanitizeNextPath(context.url.searchParams.get("next"));
 
   if (!code) {
     return context.redirect(`/auth/signin?error=${encodeURIComponent("Missing auth code")}`);
@@ -18,5 +20,5 @@ export const GET: APIRoute = async (context) => {
     return context.redirect(`/auth/signin?error=${encodeURIComponent(error.message)}`);
   }
 
-  return context.redirect("/");
+  return context.redirect(nextPath ?? "/");
 };

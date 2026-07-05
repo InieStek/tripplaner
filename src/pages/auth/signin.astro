@@ -1,8 +1,10 @@
 ---
 import Layout from "@/layouts/Layout.astro";
 import SignInForm from "@/components/auth/SignInForm";
+import { withNext } from "@/lib/auth-redirect";
 
 const error = Astro.url.searchParams.get("error");
+const nextPath = Astro.url.searchParams.get("next");
 ---
 
 <Layout title="Sign in">
@@ -16,9 +18,10 @@ const error = Astro.url.searchParams.get("error");
       <p class="mt-3 mb-6 text-center text-sm text-blue-100/70">
         Use a Magic Link or continue with Google.
       </p>
-      <SignInForm serverError={error} client:load />
+      <SignInForm serverError={error} nextPath={nextPath} client:load />
       <p class="mt-4 text-center text-sm text-blue-100/60">
-        New here? <a href="/auth/signup" class="text-purple-300 hover:underline">Create an account</a>
+        New here?
+        <a href={withNext("/auth/signup", nextPath)} class="text-purple-300 hover:underline">Create an account</a>
       </p>
     </div>
   </div>
