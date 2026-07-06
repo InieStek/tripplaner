@@ -3,6 +3,8 @@ import Layout from "@/layouts/Layout.astro";
 import Topbar from "@/components/Topbar.astro";
 import TripPlanningShell from "@/components/trips/TripPlanningShell";
 import { createClient } from "@/lib/supabase";
+import { fetchSuggestedPoisForPlanning, toStoredCitySuggestion } from "@/lib/trip-planning-service";
+import { addMissingLandmarksToTripPois, shouldRepairTripLandmarks } from "@/lib/trip-landmark-repair";
 import { formatTripDateRange, mapTripDay, mapTripDraft, mapTripPoi } from "@/lib/trips";
 
 const tripId = Astro.params.tripId;
@@ -13,6 +15,36 @@ let tripRow: Record<string, unknown> | null = null;
 let tripError: unknown = null;
 let poiRows: Record<string, unknown>[] | null = null;
 let dayRows: Record<string, unknown>[] | null = null;
+
+function getPoiTags(row: Record<string, unknown>) {
+  const rawPayload = row.raw_payload;
+  if (!rawPayload || typeof rawPayload !== "object") {
+    return {};
+  }
+
+  const tags = (rawPayload as Record<string, unknown>).tags;
+  return tags && typeof tags === "object" ? (tags as Record<string, unknown>) : {};
+}
+
+function isParkPoiRow(row: Record<string, unknown>) {
+  const tags = getPoiTags(row);
+  const category = typeof row.category === "string" ? row.category.toLowerCase() : "";
+
+  return tags.leisure === "park" || tags.leisure === "garden" || category === "park" || category === "garden";
+}
+
+function shouldRefreshParkHeavySuggestions(rows: Record<string, unknown>[]) {
+  const suggestedRows = rows.filter((row) => row.status !== "planned" && row.status !== "bucket_list");
+  const hasLandmarkSeeds = suggestedRows.some(
+    (row) => typeof row.source_id === "string" && row.source_id.startsWith("seed/"),
+  );
+
+  if (hasLandmarkSeeds || suggestedRows.length < 8) {
+    return false;
+  }
+
+  return suggestedRows.filter(isParkPoiRow).length / suggestedRows.length > 0.5;
+}
 
 if (shouldRedirect) {
   Astro.response.status = 302;
@@ -32,6 +64,33 @@ if (shouldRedirect) {
   tripError = tripResult.error;
   poiRows = poiResult.data ?? [];
   dayRows = dayResult.data ?? [];
+
+  if (tripRow) {
+    const storedCity = toStoredCitySuggestion(tripRow);
+    const mappedPois = poiRows.map((row) => mapTripPoi(row));
+    const shouldRefreshSuggestions =
+      shouldRefreshParkHeavySuggestions(poiRows) || shouldRepairTripLandmarks(storedCity, mappedPois);
+
+    if (shouldRefreshSuggestions) {
+      const refreshedPois = await fetchSuggestedPoisForPlanning(storedCity);
+
+      if (refreshedPois.ok) {
+        const replaceResult = await supabase.rpc("replace_suggested_trip_pois", {
+          p_trip_id: tripId,
+          p_pois: refreshedPois.suggestions,
+        });
+
+        if (!replaceResult.error) {
+          const refreshedRows = await supabase
+            .from("trip_pois")
+            .select("*")
+            .eq("trip_id", tripId)
+            .order("suggestion_rank", { ascending: true });
+          poiRows = refreshedRows.data ?? poiRows;
+        }
+      }
+    }
+  }
 }
 
 if (!shouldRedirect && (tripError || !tripRow)) {
@@ -40,7 +99,10 @@ if (!shouldRedirect && (tripError || !tripRow)) {
 
 const trip = tripRow ? mapTripDraft(tripRow) : null;
 const tripDays = tripRow ? (dayRows ?? []).map((row) => mapTripDay(row)) : [];
-const pois = tripRow ? (poiRows ?? []).map((row) => mapTripPoi(row)) : [];
+const mappedPois = tripRow ? (poiRows ?? []).map((row) => mapTripPoi(row)) : [];
+const pois = tripRow
+  ? addMissingLandmarksToTripPois(String(tripRow.id), toStoredCitySuggestion(tripRow), mappedPois)
+  : [];
 const pageError = Astro.url.searchParams.get("error");
 ---
 

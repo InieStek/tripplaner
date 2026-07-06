@@ -3,7 +3,7 @@ export interface StaticMapPoint {
   label: string;
   lat: number;
   lon: number;
-  kind: "city" | "planned" | "planned_custom" | "bucket_list" | "bucket_list_custom";
+  kind: "city" | "planned" | "planned_custom" | "bucket_list" | "bucket_list_custom" | "suggested";
 }
 
 export interface StaticTripMap {
@@ -20,7 +20,7 @@ export interface StaticTripMap {
   markers: {
     id: string;
     label: string;
-    kind: "city" | "planned" | "planned_custom" | "bucket_list" | "bucket_list_custom";
+    kind: "city" | "planned" | "planned_custom" | "bucket_list" | "bucket_list_custom" | "suggested";
     left: number;
     top: number;
   }[];

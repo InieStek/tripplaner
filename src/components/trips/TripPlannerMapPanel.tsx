@@ -29,13 +29,15 @@ function createMapPoint(poi: TripPoiRecord) {
     id: poi.id,
     label: poi.name,
     kind:
-      poi.status === "bucket_list"
-        ? poi.isCustom
-          ? ("bucket_list_custom" as const)
-          : ("bucket_list" as const)
-        : poi.isCustom
-          ? ("planned_custom" as const)
-          : ("planned" as const),
+      poi.status === "suggested"
+        ? ("suggested" as const)
+        : poi.status === "bucket_list"
+          ? poi.isCustom
+            ? ("bucket_list_custom" as const)
+            : ("bucket_list" as const)
+          : poi.isCustom
+            ? ("planned_custom" as const)
+            : ("planned" as const),
     lat: poi.lat,
     lon: poi.lon,
   };
@@ -191,14 +193,20 @@ export default function TripPlannerMapPanel({
 
         <div className="mt-4 grid gap-2 rounded-xl border border-white/10 bg-slate-950/55 p-3 text-xs text-blue-100/70 sm:grid-cols-2">
           <div className="flex items-center gap-2">
-            <span className="flex size-6 items-center justify-center rounded-full border border-emerald-200/75 bg-emerald-300 text-[11px] font-semibold text-slate-950">
+            <span className="flex size-6 items-center justify-center rounded-full border border-sky-200/75 bg-sky-300 text-[11px] font-semibold text-slate-950">
               1
+            </span>
+            <span>Suggested place worth reviewing</span>
+          </div>
+          <div className="flex items-center gap-2">
+            <span className="flex size-6 items-center justify-center rounded-full border border-emerald-200/75 bg-emerald-300 text-[11px] font-semibold text-slate-950">
+              2
             </span>
             <span>Planned place from your itinerary</span>
           </div>
           <div className="flex items-center gap-2">
             <span className="flex size-6 items-center justify-center rounded-full border border-amber-200/75 bg-amber-300 text-[11px] font-semibold text-slate-950">
-              2
+              3
             </span>
             <span>Bucket-list place visible in all-days mode</span>
           </div>

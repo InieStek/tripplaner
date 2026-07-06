@@ -132,6 +132,47 @@ describe("buildTripPlanningSnapshot", () => {
     expect(daySnapshot.visibleMapPois.map((poi) => poi.id)).toEqual([]);
     expect(allDaysSnapshot.visibleMapPois.map((poi) => poi.id)).toEqual(["poi-2", "poi-1"]);
   });
+
+  it("includes suggested POIs on the all-days map so discovery places are visible before assignment", () => {
+    const pois = [
+      createPoi({ id: "poi-1", status: "suggested" }),
+      createPoi({ id: "poi-2", status: "planned", dayId: "day-1", suggestionRank: 2 }),
+    ];
+
+    const snapshot = buildTripPlanningSnapshot(tripDays, pois, {
+      activeDay: null,
+      showBucketListInAllDays: false,
+    });
+
+    expect(snapshot.visibleMapPois.map((poi) => poi.id)).toEqual(["poi-1", "poi-2"]);
+  });
+
+  it("filters weak memorial suggestions out of discovery and map views", () => {
+    const pois = [
+      createPoi({
+        id: "poi-1",
+        name: "Eric Garner Memorial",
+        category: "Memorial",
+        rawPayload: { tags: { historic: "memorial" } },
+      }),
+      createPoi({
+        id: "poi-2",
+        name: "National September 11 Memorial",
+        category: "Memorial",
+        rawPayload: { tags: { historic: "memorial" } },
+        suggestionRank: 2,
+      }),
+      createPoi({ id: "poi-3", name: "Times Square", category: "Attraction", suggestionRank: 3 }),
+    ];
+
+    const snapshot = buildTripPlanningSnapshot(tripDays, pois, {
+      activeDay: null,
+      showBucketListInAllDays: false,
+    });
+
+    expect(snapshot.suggested.map((poi) => poi.name)).toEqual(["National September 11 Memorial", "Times Square"]);
+    expect(snapshot.visibleMapPois.map((poi) => poi.name)).toEqual(["National September 11 Memorial", "Times Square"]);
+  });
 });
 
 describe("upsertTripPoi", () => {

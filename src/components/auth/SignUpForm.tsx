@@ -73,7 +73,7 @@ export default function SignUpForm({ serverError, nextPath }: Props) {
       <Button
         asChild
         variant="outline"
-        className="w-full rounded-lg border-white/20 bg-white/5 text-white hover:bg-white/10 hover:text-white"
+        className="w-full rounded-2xl border-white/20 bg-[linear-gradient(180deg,rgba(255,255,255,0.08),rgba(15,23,42,0.5))] text-white shadow-[0_18px_44px_-30px_rgba(15,23,42,0.95)] hover:bg-white/10 hover:text-white"
       >
         <a href={nextPath ? `/api/auth/google?next=${encodeURIComponent(nextPath)}` : "/api/auth/google"}>
           Continue with Google

@@ -14,6 +14,7 @@ const SUBORDINATE_TOURISM_VALUES = new Set(["artwork"]);
 const SUBORDINATE_AMENITY_VALUES = new Set(["clock", "fountain"]);
 const SUBORDINATE_LEISURE_VALUES = new Set(["pitch", "playground", "track"]);
 const NATURAL_RESERVE_VALUES = new Set(["heath", "marsh", "scrub", "wetland"]);
+const LANDMARK_AMENITY_VALUES = new Set(["arts_centre", "marketplace", "theatre"]);
 
 function getPoiTags(poi: SuggestedPoi) {
   const payload = poi.rawPayload as Record<string, unknown> | undefined;
@@ -37,16 +38,29 @@ function getPoiTypePriority(poi: SuggestedPoi) {
   const historic = getTagValue(tags, "historic");
   const manMade = getTagValue(tags, "man_made");
   const bridge = getTagValue(tags, "bridge");
+  const place = getTagValue(tags, "place");
+  const amenity = getTagValue(tags, "amenity");
 
   if (tourism && ENCLOSED_CAMPUS_TOURISM_TYPES.has(tourism)) {
+    return 5;
+  }
+
+  if (
+    (tourism && MAJOR_TOURISM_TYPES.has(tourism)) ||
+    manMade === "bridge" ||
+    bridge === "yes" ||
+    manMade === "tower" ||
+    place === "square" ||
+    (amenity !== null && LANDMARK_AMENITY_VALUES.has(amenity))
+  ) {
     return 4;
   }
 
-  if ((leisure && MAJOR_LEISURE_TYPES.has(leisure)) || manMade === "bridge" || bridge === "yes") {
+  if (historic === "monument" || historic === "memorial" || historic === "castle" || historic === "ruins") {
     return 3;
   }
 
-  if ((tourism && MAJOR_TOURISM_TYPES.has(tourism)) || historic === "castle" || historic === "ruins") {
+  if (leisure && MAJOR_LEISURE_TYPES.has(leisure)) {
     return 2;
   }
 
@@ -88,6 +102,27 @@ function isNaturalAreaCandidate(poi: SuggestedPoi) {
   );
 }
 
+function isGenericUrbanPark(poi: SuggestedPoi) {
+  const tags = getPoiTags(poi);
+  const leisure = getTagValue(tags, "leisure");
+
+  if (!leisure || !MAJOR_LEISURE_TYPES.has(leisure)) {
+    return false;
+  }
+
+  return !tags.wikidata && !tags.wikipedia && !tags.heritage && !tags.website && !tags["contact:website"];
+}
+
+function isWeakMemorialCandidate(poi: SuggestedPoi) {
+  const tags = getPoiTags(poi);
+  const historic = getTagValue(tags, "historic");
+  const text = [poi.name, poi.category, poi.summary ?? ""].join(" ").toLowerCase();
+  const isMemorial = historic === "memorial" || text.includes("memorial");
+  const hasNotabilitySignal = tags.wikidata ?? tags.wikipedia ?? tags.website ?? tags["contact:website"];
+
+  return isMemorial && !hasNotabilitySignal && !poi.sourceId.startsWith("seed/");
+}
+
 export function shouldKeepSuggestedPoi(poi: SuggestedPoi) {
   const tags = getPoiTags(poi);
   const tourism = getTagValue(tags, "tourism");
@@ -101,6 +136,14 @@ export function shouldKeepSuggestedPoi(poi: SuggestedPoi) {
   }
 
   if (isNaturalAreaCandidate(poi)) {
+    return false;
+  }
+
+  if (isGenericUrbanPark(poi)) {
+    return false;
+  }
+
+  if (isWeakMemorialCandidate(poi)) {
     return false;
   }
 

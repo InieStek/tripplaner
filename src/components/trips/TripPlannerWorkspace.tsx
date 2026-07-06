@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import type { TripPlanningActiveDay, TripWorkspaceSnapshot } from "@/lib/trip-workspace";
 import {
   getTripPoiDisplayAccentClass,
+  getTripPoiDisplayGroup,
   getTripPoiDisplayGroupLabel,
   groupTripPoisByDisplayGroup,
   type TripPoiDisplayGroup,
@@ -56,6 +57,20 @@ const POI_DISPLAY_ORDER: TripPoiDisplayGroup[] = [
   "restaurant",
   "attraction",
 ];
+const MAX_DISPLAYED_PARKS = 3;
+
+function limitDisplayedParks(pois: TripPoiRecord[]) {
+  let parkCount = 0;
+
+  return pois.filter((poi) => {
+    if (getTripPoiDisplayGroup(poi) !== "park") {
+      return true;
+    }
+
+    parkCount += 1;
+    return parkCount <= MAX_DISPLAYED_PARKS;
+  });
+}
 
 export default function TripPlannerWorkspace({
   activeDay,
@@ -121,6 +136,10 @@ export default function TripPlannerWorkspace({
   const isPlanView = mobileMode === "plan";
   const isBucketSectionOpen = mobileMode ? isDiscoverView : sectionState.bucket;
   const isSuggestedSectionOpen = mobileMode ? isDiscoverView : sectionState.suggested;
+  const displayedSuggestedPois = limitDisplayedParks(snapshot.suggested);
+  const hiddenSuggestedParks = snapshot.suggested.length - displayedSuggestedPois.length;
+  const displayedBucketPois = limitDisplayedParks(snapshot.bucketList);
+  const hiddenBucketParks = snapshot.bucketList.length - displayedBucketPois.length;
 
   function renderPoiCard(poi: TripPoiRecord, context: PoiCardContext) {
     const isPending = pendingByPoiId[poi.id] ?? false;
@@ -167,6 +186,7 @@ export default function TripPlannerWorkspace({
     emptyTone: "bucket" | "suggested",
     activeGroupFilter: PoiGroupFilter,
     onGroupFilterChange: (next: PoiGroupFilter) => void,
+    hiddenParkCount = 0,
   ) {
     const grouped = groupTripPoisByDisplayGroup(pois);
     const availableGroups = POI_DISPLAY_ORDER.filter((group) => grouped[group].length > 0);
@@ -174,41 +194,48 @@ export default function TripPlannerWorkspace({
       activeGroupFilter === "all" ? availableGroups : [activeGroupFilter].filter((group) => grouped[group].length > 0);
 
     const filterButtons = (
-      <div className="flex flex-wrap gap-2">
-        <button
-          type="button"
-          className={`rounded-full border px-3 py-1 text-xs transition-colors ${
-            activeGroupFilter === "all"
-              ? "border-cyan-300/40 bg-cyan-300/15 text-cyan-100"
-              : "border-white/10 bg-white/5 text-blue-100/55 hover:bg-white/10 hover:text-white"
-          }`}
-          onClick={() => {
-            onGroupFilterChange("all");
-          }}
-        >
-          All
-        </button>
-        {availableGroups.map((group) => {
-          const isActive = activeGroupFilter === group;
+      <div className="space-y-2">
+        {context !== "planned" && hiddenParkCount > 0 ? (
+          <p className="text-xs text-blue-100/55">
+            Showing the strongest parks only so landmarks, viewpoints, bridges, museums, and memorials stay visible.
+          </p>
+        ) : null}
+        <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            className={`rounded-full border px-3 py-1 text-xs transition-colors ${
+              activeGroupFilter === "all"
+                ? "border-cyan-300/40 bg-cyan-300/15 text-cyan-100"
+                : "border-white/10 bg-white/5 text-blue-100/55 hover:bg-white/10 hover:text-white"
+            }`}
+            onClick={() => {
+              onGroupFilterChange("all");
+            }}
+          >
+            All
+          </button>
+          {availableGroups.map((group) => {
+            const isActive = activeGroupFilter === group;
 
-          return (
-            <button
-              key={group}
-              type="button"
-              className={`rounded-full border px-3 py-1 text-xs transition-colors ${
-                isActive
-                  ? "border-white/15 bg-white/10 text-white"
-                  : "border-white/10 bg-white/5 text-blue-100/55 hover:bg-white/10 hover:text-white"
-              }`}
-              onClick={() => {
-                onGroupFilterChange(group);
-              }}
-            >
-              {getTripPoiDisplayGroupLabel(group)}
-              <span className="ml-2 text-[10px] text-blue-100/50">{grouped[group].length}</span>
-            </button>
-          );
-        })}
+            return (
+              <button
+                key={group}
+                type="button"
+                className={`rounded-full border px-3 py-1 text-xs transition-colors ${
+                  isActive
+                    ? "border-white/15 bg-white/10 text-white"
+                    : "border-white/10 bg-white/5 text-blue-100/55 hover:bg-white/10 hover:text-white"
+                }`}
+                onClick={() => {
+                  onGroupFilterChange(group);
+                }}
+              >
+                {getTripPoiDisplayGroupLabel(group)}
+                <span className="ml-2 text-[10px] text-blue-100/50">{grouped[group].length}</span>
+              </button>
+            );
+          })}
+        </div>
       </div>
     );
 
@@ -270,10 +297,10 @@ export default function TripPlannerWorkspace({
         </div>
         <div className="flex flex-wrap items-center gap-2 text-xs text-blue-100/60">
           <span className="rounded-full border border-white/10 bg-white/5 px-3 py-1 uppercase">
-            {snapshot.suggested.length} suggested
+            {displayedSuggestedPois.length} suggested
           </span>
           <span className="rounded-full border border-white/10 bg-white/5 px-3 py-1 uppercase">
-            {snapshot.bucketList.length} bucketed
+            {displayedBucketPois.length} bucketed
           </span>
           <span className="rounded-full border border-white/10 bg-white/5 px-3 py-1 uppercase">
             {snapshot.plannedByDay.reduce((total, section) => total + section.pois.length, 0)} planned
@@ -291,7 +318,7 @@ export default function TripPlannerWorkspace({
               </div>
               <div className="flex items-center gap-2">
                 <span className="rounded-full border border-amber-300/20 bg-amber-300/10 px-3 py-1 text-xs text-amber-100">
-                  {snapshot.bucketList.length}
+                  {displayedBucketPois.length}
                 </span>
                 <Button
                   type="button"
@@ -307,15 +334,16 @@ export default function TripPlannerWorkspace({
             </div>
 
             {isBucketSectionOpen ? (
-              snapshot.bucketList.length > 0 ? (
+              displayedBucketPois.length > 0 ? (
                 <div className="mt-4">
                   {renderGroupedPoiSections(
-                    snapshot.bucketList,
+                    displayedBucketPois,
                     "bucket",
                     "Your bucket-list is empty. Add places from the suggested pool or assign them directly to a day.",
                     "bucket",
                     bucketGroupFilter,
                     setBucketGroupFilter,
+                    hiddenBucketParks,
                   )}
                 </div>
               ) : (
@@ -354,12 +382,13 @@ export default function TripPlannerWorkspace({
             {isSuggestedSectionOpen ? (
               <div className="mt-4">
                 {renderGroupedPoiSections(
-                  snapshot.suggested,
+                  displayedSuggestedPois,
                   "suggested",
                   "No suggested places are available for this trip yet.",
                   "suggested",
                   suggestedGroupFilter,
                   setSuggestedGroupFilter,
+                  hiddenSuggestedParks,
                 )}
               </div>
             ) : (

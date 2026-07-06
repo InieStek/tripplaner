@@ -4,28 +4,32 @@ import { withNext } from "@/lib/auth-redirect";
 const { user } = Astro.locals;
 const planTripHref = withNext("/auth/signin", "/trips/new");
 const demoTripHref = "/trips/new?mode=demo";
+const actionClass =
+  "inline-flex min-h-11 items-center justify-center rounded-full border border-cyan-300/18 bg-[linear-gradient(180deg,rgba(34,211,238,0.16),rgba(15,23,42,0.72))] px-4 py-2 text-sm font-medium text-cyan-50 shadow-[0_14px_34px_-22px_rgba(34,211,238,0.7)] backdrop-blur transition-all hover:-translate-y-0.5 hover:border-cyan-200/30 hover:bg-[linear-gradient(180deg,rgba(34,211,238,0.24),rgba(15,23,42,0.82))]";
+const primaryActionClass =
+  "inline-flex min-h-11 items-center justify-center rounded-full border border-cyan-300/28 bg-[linear-gradient(135deg,rgba(34,211,238,0.94),rgba(59,130,246,0.88))] px-4 py-2 text-sm font-semibold text-slate-950 shadow-[0_18px_40px_-22px_rgba(34,211,238,0.9)] transition-transform hover:-translate-y-0.5 hover:from-cyan-300 hover:to-sky-300";
 ---
 
 <div
-  class="mb-4 flex flex-col gap-4 rounded-xl border border-white/10 bg-white/5 px-4 py-3 text-sm text-white/80 sm:flex-row sm:items-center sm:justify-between"
+  class="mb-4 flex flex-col gap-4 rounded-[24px] border border-white/10 bg-[linear-gradient(180deg,rgba(255,255,255,0.06),rgba(15,23,42,0.28))] px-4 py-4 text-sm text-white/80 shadow-[0_18px_50px_-38px_rgba(15,23,42,0.9)] backdrop-blur sm:flex-row sm:items-center sm:justify-between"
 >
   <a href="/" class="text-base font-semibold tracking-tight text-white">TripPlanner</a>
   {
     user ? (
       <>
-        <span class="truncate text-blue-100/70">{user.email}</span>
-        <div class="flex flex-wrap items-center gap-3">
-          <a href="/trips/new" class="text-cyan-300 transition-colors hover:text-cyan-100 hover:underline">
+        <span class="min-w-0 truncate text-blue-100/70">{user.email}</span>
+        <div class="grid grid-cols-2 gap-3 sm:flex sm:flex-wrap sm:items-center">
+          <a href="/trips/new" class:list={primaryActionClass}>
             Plan a trip
           </a>
-          <a href={demoTripHref} class="text-cyan-300 transition-colors hover:text-cyan-100 hover:underline">
+          <a href={demoTripHref} class:list={actionClass}>
             Demo
           </a>
-          <a href="/dashboard" class="text-cyan-300 transition-colors hover:text-cyan-100 hover:underline">
+          <a href="/dashboard" class:list={actionClass}>
             Dashboard
           </a>
-          <form method="POST" action="/api/auth/signout">
-            <button type="submit" class="text-cyan-300 transition-colors hover:text-cyan-100 hover:underline">
+          <form method="POST" action="/api/auth/signout" class="contents">
+            <button type="submit" class:list={actionClass}>
               Sign out
             </button>
           </form>
@@ -33,18 +37,15 @@ const demoTripHref = "/trips/new?mode=demo";
       </>
     ) : (
       <>
-        <span class="text-blue-100/70">Try the demo now. Sign in only when you want to save.</span>
-        <div class="flex flex-wrap gap-3">
-          <a href={demoTripHref} class="text-cyan-300 transition-colors hover:text-cyan-100 hover:underline">
+        <span class="text-sm leading-6 text-blue-100/70">Try the demo now. Sign in only when you want to save.</span>
+        <div class="grid grid-cols-1 gap-3 sm:flex sm:flex-wrap">
+          <a href={demoTripHref} class:list={actionClass}>
             Demo
           </a>
-          <a href={planTripHref} class="text-cyan-300 transition-colors hover:text-cyan-100 hover:underline">
+          <a href={planTripHref} class:list={primaryActionClass}>
             Sign in
           </a>
-          <a
-            href={withNext("/auth/signup", "/trips/new")}
-            class="text-cyan-300 transition-colors hover:text-cyan-100 hover:underline"
-          >
+          <a href={withNext("/auth/signup", "/trips/new")} class:list={actionClass}>
             Sign up
           </a>
         </div>

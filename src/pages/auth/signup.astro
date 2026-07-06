@@ -9,7 +9,9 @@ const nextPath = Astro.url.searchParams.get("next");
 
 <Layout title="Sign up">
   <div class="bg-cosmic flex min-h-screen items-center justify-center p-4">
-    <div class="w-full max-w-sm rounded-2xl border border-white/10 bg-white/10 p-8 text-white backdrop-blur-xl">
+    <div
+      class="w-full max-w-md rounded-[28px] border border-white/10 bg-[linear-gradient(180deg,rgba(255,255,255,0.08),rgba(15,23,42,0.42))] p-6 text-white shadow-[0_24px_70px_-40px_rgba(34,211,238,0.55)] backdrop-blur-xl sm:p-8"
+    >
       <h1
         class="bg-gradient-to-r from-blue-200 to-purple-200 bg-clip-text text-center text-2xl font-bold text-transparent"
       >
@@ -19,9 +21,14 @@ const nextPath = Astro.url.searchParams.get("next");
         The demo is public. Register only when you're ready to keep the itinerary in your account.
       </p>
       <SignUpForm serverError={error} nextPath={nextPath} client:load />
-      <p class="mt-4 text-center text-sm text-blue-100/60">
+      <p class="mt-5 text-center text-sm text-blue-100/60">
         Already have an account?
-        <a href={withNext("/auth/signin", nextPath)} class="text-purple-300 hover:underline">Sign in</a>
+        <a
+          href={withNext("/auth/signin", nextPath)}
+          class="ml-2 inline-flex min-h-10 items-center justify-center rounded-full border border-white/12 bg-white/6 px-4 py-2 text-cyan-100 transition-colors hover:bg-white/10"
+        >
+          Sign in
+        </a>
       </p>
     </div>
   </div>

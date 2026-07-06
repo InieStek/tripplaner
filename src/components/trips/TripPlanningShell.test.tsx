@@ -53,7 +53,8 @@ describe("TripPlanningShell source contracts", () => {
     expect(bridgeSource).toContain('export { default } from "./TripInteractiveMapSurface";');
     expect(mapSurfaceSource).toContain('await import("leaflet")');
     expect(mapSurfaceSource).toContain("leaflet.divIcon(");
-    expect(mapSurfaceSource).toContain("cartodb-basemaps-a.global.ssl.fastly.net/dark_all");
+    expect(mapSurfaceSource).toContain("basemaps.cartocdn.com/rastertiles/voyager");
+    expect(mapSurfaceSource).toContain("tile.openstreetmap.org");
     expect(mapSurfaceSource).toContain('mode: "manual"');
     expect(mapSurfaceSource).toContain('mode: "auto"');
     expect(legacyMapSource).toContain("Legacy map");

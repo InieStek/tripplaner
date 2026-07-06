@@ -3,12 +3,14 @@ import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 
 describe("TripPlanner phase 4 source contracts", () => {
-  it("uses a dark tile provider for the planner maps", () => {
+  it("uses readable street tile providers for the planner maps", () => {
     const surfaceSource = readFileSync(resolve("src/components/trips/TripInteractiveMapSurface.tsx"), "utf8");
     const staticMapSource = readFileSync(resolve("src/lib/trip-map.ts"), "utf8");
 
-    expect(surfaceSource).toContain("cartodb-basemaps-a.global.ssl.fastly.net/dark_all");
-    expect(surfaceSource).toContain("Loading dark map...");
+    expect(surfaceSource).toContain("basemaps.cartocdn.com/rastertiles/voyager");
+    expect(surfaceSource).toContain("tile.openstreetmap.org");
+    expect(surfaceSource).toContain("tile.openstreetmap.fr/hot");
+    expect(surfaceSource).toContain("Loading map...");
     expect(surfaceSource).toContain('aria-label="Interactive trip map"');
     expect(staticMapSource).toContain("cartodb-basemaps-a.global.ssl.fastly.net/dark_all");
   });

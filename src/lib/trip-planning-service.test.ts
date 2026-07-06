@@ -104,6 +104,35 @@ const naturalPark: SuggestedPoi = {
   },
 };
 
+const unknownMemorial: SuggestedPoi = {
+  sourceId: "node/15",
+  sourceType: "node",
+  sourceProvider: "openstreetmap",
+  name: "Small Local Memorial",
+  category: "Memorial",
+  summary: null,
+  lat: 40.7,
+  lon: -73.99,
+  suggestionRank: 35,
+  rawPayload: {
+    tags: {
+      historic: "memorial",
+    },
+  },
+};
+
+const notableMemorial: SuggestedPoi = {
+  ...unknownMemorial,
+  sourceId: "node/16",
+  name: "National September 11 Memorial",
+  rawPayload: {
+    tags: {
+      historic: "memorial",
+      wikidata: "Q1121708",
+    },
+  },
+};
+
 const urbanPark: SuggestedPoi = {
   sourceId: "relation/7",
   sourceType: "relation",
@@ -118,6 +147,42 @@ const urbanPark: SuggestedPoi = {
     tags: {
       leisure: "park",
       landuse: "recreation_ground",
+      wikidata: "Q160409",
+    },
+  },
+};
+
+const genericUrbanPark: SuggestedPoi = {
+  sourceId: "relation/8",
+  sourceType: "relation",
+  sourceProvider: "openstreetmap",
+  name: "Neighborhood Green",
+  category: "Park",
+  summary: null,
+  lat: 40.71,
+  lon: -73.95,
+  suggestionRank: 26,
+  rawPayload: {
+    tags: {
+      leisure: "park",
+    },
+  },
+};
+
+const landmarkSquare: SuggestedPoi = {
+  sourceId: "relation/9",
+  sourceType: "relation",
+  sourceProvider: "openstreetmap",
+  name: "Times Square",
+  category: "Attraction",
+  summary: null,
+  lat: 40.758,
+  lon: -73.9855,
+  suggestionRank: 31,
+  rawPayload: {
+    tags: {
+      place: "square",
+      wikidata: "Q132671",
     },
   },
 };
@@ -291,8 +356,25 @@ describe("dedupeSuggestedPois", () => {
     expect(shouldKeepSuggestedPoi(naturalPark)).toBe(false);
   });
 
+  it("drops memorials without notability signals", () => {
+    expect(shouldKeepSuggestedPoi(unknownMemorial)).toBe(false);
+    expect(shouldKeepSuggestedPoi(notableMemorial)).toBe(true);
+  });
+
   it("keeps urban parks instead of filtering them as natural areas", () => {
     expect(shouldKeepSuggestedPoi(urbanPark)).toBe(true);
+  });
+
+  it("drops generic parks that do not carry landmark signals", () => {
+    expect(shouldKeepSuggestedPoi(genericUrbanPark)).toBe(false);
+  });
+
+  it("prioritizes landmark squares over parks when ordering candidates", () => {
+    const result = dedupeSuggestedPois([urbanPark, landmarkSquare]);
+
+    expect(result[0]).toMatchObject({
+      name: "Times Square",
+    });
   });
 
   it("keeps only one main attraction inside a tight zoo cluster", () => {

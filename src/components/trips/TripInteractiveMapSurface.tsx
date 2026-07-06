@@ -3,7 +3,43 @@ import "leaflet/dist/leaflet.css";
 import { buildTripMapBounds } from "@/lib/trip-map";
 import type { StaticMapPoint, TripMapBounds, TripMapViewport } from "@/lib/trip-map";
 
-const DARK_TILE_URL = "https://cartodb-basemaps-a.global.ssl.fastly.net/dark_all/{z}/{x}/{y}.png";
+interface MapTileProvider {
+  url: string;
+  attribution: string;
+  subdomains: string;
+}
+
+const MAP_TILE_PROVIDERS: readonly MapTileProvider[] = [
+  {
+    url: "https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png",
+    attribution:
+      '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions">CARTO</a>',
+    subdomains: "abcd",
+  },
+  {
+    url: "https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",
+    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+    subdomains: "abc",
+  },
+  {
+    url: "https://{s}.tile.openstreetmap.fr/hot/{z}/{x}/{y}.png",
+    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+    subdomains: "abc",
+  },
+];
+
+function escapeHtml(value: string) {
+  return value
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;")
+    .replaceAll("'", "&#039;");
+}
+
+function shortLabel(value: string) {
+  return value.length > 28 ? `${value.slice(0, 25)}...` : value;
+}
 
 interface Props {
   centerPoint: StaticMapPoint;
@@ -24,6 +60,8 @@ function getMarkerTone(kind: StaticMapPoint["kind"]) {
       return "border-cyan-200/80 bg-cyan-300 text-slate-950 ring-2 ring-cyan-100/35";
     case "bucket_list_custom":
       return "border-fuchsia-200/80 bg-fuchsia-300 text-slate-950 ring-2 ring-fuchsia-100/30";
+    case "suggested":
+      return "border-sky-200/75 bg-sky-300 text-slate-950";
     default:
       return "border-amber-200/75 bg-amber-300 text-slate-950";
   }
@@ -51,11 +89,16 @@ function renderMarkers(
     const icon = leaflet.divIcon({
       className: "trip-map-div-icon",
       html: `
-        <div class="flex h-10 w-10 items-center justify-center rounded-full border text-[11px] font-semibold shadow-lg shadow-black/30 ${getMarkerTone(point.kind)}">
-          ${getMarkerLabel(point.kind, index)}
+        <div class="flex min-w-max items-center gap-2">
+          <div class="flex h-10 w-10 items-center justify-center rounded-full border text-[11px] font-semibold shadow-lg shadow-black/30 ${getMarkerTone(point.kind)}">
+            ${getMarkerLabel(point.kind, index)}
+          </div>
+          <div class="max-w-[170px] rounded-md border border-white/80 bg-white/95 px-2 py-1 text-[11px] font-semibold leading-tight text-slate-900 shadow-lg shadow-black/20">
+            ${escapeHtml(shortLabel(point.label))}
+          </div>
         </div>
       `,
-      iconSize: [40, 40],
+      iconSize: [220, 40],
       iconAnchor: [20, 20],
     });
 
@@ -96,10 +139,12 @@ export default function TripInteractiveMapSurface({
   const markersRef = useRef<import("leaflet").LayerGroup | null>(null);
   const leafletRef = useRef<typeof import("leaflet") | null>(null);
   const [isReady, setIsReady] = useState(false);
+  const [hasTileLayerError, setHasTileLayerError] = useState(false);
   const [zoomLevel, setZoomLevel] = useState<number | null>(null);
   const points = useMemo(() => [centerPoint, ...poiPoints], [centerPoint, poiPoints]);
   const bounds = useMemo<TripMapBounds>(() => buildTripMapBounds(centerPoint, poiPoints), [centerPoint, poiPoints]);
   const boundsKey = useMemo(() => JSON.stringify(bounds), [bounds]);
+  const pointsRef = useRef(points);
   const viewportRef = useRef<TripMapViewport | null>(viewport);
   const onViewportChangeRef = useRef(onViewportChange);
   const programmaticViewportRef = useRef(false);
@@ -117,6 +162,7 @@ export default function TripInteractiveMapSurface({
   }, [onViewportChange]);
 
   useEffect(() => {
+    pointsRef.current = points;
     boundsRef.current = bounds;
     boundsKeyRef.current = boundsKey;
     fitPaddingRef.current = fitPadding;
@@ -144,17 +190,37 @@ export default function TripInteractiveMapSurface({
         preferCanvas: true,
       });
 
-      leaflet
-        .tileLayer(DARK_TILE_URL, {
-          attribution:
-            '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions">CARTO</a>',
+      const addTileProvider = (providerIndex: number) => {
+        if (providerIndex >= MAP_TILE_PROVIDERS.length) {
+          return;
+        }
+
+        const provider = MAP_TILE_PROVIDERS[providerIndex];
+
+        const tileLayer = leaflet.tileLayer(provider.url, {
+          attribution: provider.attribution,
+          detectRetina: true,
           maxZoom: 19,
-        })
-        .addTo(map);
+          subdomains: provider.subdomains,
+        });
+
+        tileLayer.once("load", () => {
+          setIsReady(true);
+        });
+        tileLayer.once("tileerror", () => {
+          tileLayer.removeFrom(map);
+          setHasTileLayerError(true);
+          addTileProvider(providerIndex + 1);
+        });
+        tileLayer.addTo(map);
+      };
+
+      addTileProvider(0);
 
       const markersLayer = leaflet.layerGroup().addTo(map);
       mapRef.current = map;
       markersRef.current = markersLayer;
+      renderMarkers(leaflet, markersLayer, pointsRef.current);
 
       const updateViewport = () => {
         if (programmaticViewportRef.current) {
@@ -203,7 +269,6 @@ export default function TripInteractiveMapSurface({
       }
 
       map.on("moveend", updateViewport);
-      setIsReady(true);
     }
 
     void setupMap();
@@ -217,6 +282,7 @@ export default function TripInteractiveMapSurface({
       programmaticViewportRef.current = false;
       lastAutoFitBoundsKeyRef.current = null;
       setIsReady(false);
+      setHasTileLayerError(false);
     };
   }, []);
 
@@ -321,7 +387,37 @@ export default function TripInteractiveMapSurface({
 
   return (
     <div className={`relative w-full overflow-hidden ${aspectClass}`} aria-label="Interactive trip map">
-      <div ref={containerRef} className="absolute inset-0" />
+      <style>{`
+        .trip-leaflet-map .leaflet-pane,
+        .trip-leaflet-map .leaflet-tile-pane,
+        .trip-leaflet-map .leaflet-map-pane,
+        .trip-leaflet-map .leaflet-tile-container {
+          position: absolute;
+        }
+
+        .trip-leaflet-map .leaflet-tile {
+          max-width: none !important;
+          max-height: none !important;
+          opacity: 1 !important;
+          visibility: visible !important;
+        }
+
+        .trip-leaflet-map .leaflet-marker-pane,
+        .trip-leaflet-map .leaflet-tooltip-pane,
+        .trip-leaflet-map .leaflet-popup-pane {
+          z-index: 650;
+        }
+      `}</style>
+
+      <div
+        className={`pointer-events-none absolute inset-0 z-10 bg-[linear-gradient(135deg,rgba(226,232,240,0.96),rgba(186,230,253,0.9))] transition-opacity ${isReady ? "opacity-0" : "opacity-100"}`}
+      >
+        <div className="absolute top-4 left-4 rounded-lg border border-slate-900/10 bg-white/90 px-3 py-2 text-xs font-semibold text-slate-800 shadow-lg shadow-slate-900/10">
+          Loading city map
+        </div>
+      </div>
+
+      <div ref={containerRef} className="trip-leaflet-map absolute inset-0 z-0 bg-slate-200" />
 
       <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_top,rgba(34,211,238,0.12),transparent_55%)]" />
 
@@ -329,7 +425,8 @@ export default function TripInteractiveMapSurface({
         aria-live="polite"
         className="absolute top-3 right-3 z-20 flex items-center gap-2 rounded-full border border-white/10 bg-slate-950/80 px-3 py-2 text-[11px] font-medium text-blue-100/80 shadow-lg shadow-black/20 backdrop-blur"
       >
-        <span>{isReady ? `Zoom ${zoomLevel ?? "..."}` : "Loading dark map..."}</span>
+        <span>{isReady ? `Zoom ${zoomLevel ?? "..."}` : "Loading map..."}</span>
+        {hasTileLayerError ? <span className="text-amber-100">using backup tiles</span> : null}
         <button
           type="button"
           className="rounded-full border border-cyan-300/25 bg-cyan-300/10 px-2 py-1 text-cyan-100 transition-colors hover:bg-cyan-300/20"

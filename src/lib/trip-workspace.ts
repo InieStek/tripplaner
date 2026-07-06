@@ -38,12 +38,29 @@ function bySuggestionRank(a: TripPoiRecord, b: TripPoiRecord) {
   return a.suggestionRank - b.suggestionRank;
 }
 
+function getPoiTags(poi: TripPoiRecord) {
+  const tags = poi.rawPayload.tags;
+  return tags && typeof tags === "object" ? (tags as Partial<Record<string, string>>) : {};
+}
+
+function isWeakMemorialSuggestion(poi: TripPoiRecord) {
+  const text = [poi.name, poi.category, poi.summary ?? ""].join(" ").toLowerCase();
+  const tags = getPoiTags(poi);
+  const isMemorial = text.includes("memorial") || tags.historic === "memorial";
+  const isMajorMemorial = text.includes("9/11") || text.includes("september 11") || text.includes("world trade center");
+
+  return isMemorial && !isMajorMemorial && !poi.sourceId.startsWith("seed/");
+}
+
 export function isUserCreatedTripPoi(poi: TripPoiRecord) {
   return poi.isCustom;
 }
 
 export function buildTripWorkspaceSnapshot(tripDays: TripDay[], pois: TripPoiRecord[]): TripWorkspaceSnapshot {
-  const suggested = [...pois].filter((poi) => !isUserCreatedTripPoi(poi)).sort(bySuggestionRank);
+  const suggested = [...pois]
+    .filter((poi) => !isUserCreatedTripPoi(poi))
+    .filter((poi) => poi.status !== "suggested" || !isWeakMemorialSuggestion(poi))
+    .sort(bySuggestionRank);
   const bucketList = suggested.filter((poi) => poi.status === "bucket_list");
   const customBucketList = pois
     .filter((poi) => poi.status === "bucket_list" && isUserCreatedTripPoi(poi))
@@ -73,6 +90,7 @@ export function buildTripPlanningSnapshot(
   const visibleMapPois =
     mapState.activeDay === null
       ? [
+          ...workspace.suggested.filter((poi) => poi.status === "suggested"),
           ...workspace.plannedByDay.flatMap((section) => section.pois),
           ...(mapState.showBucketListInAllDays ? workspace.bucketList : []),
         ]

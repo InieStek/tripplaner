@@ -15,7 +15,7 @@ export function SubmitButton({ pendingText, icon, children, pendingOverride }: S
     <Button
       type="submit"
       disabled={pending}
-      className="w-full rounded-lg bg-purple-600 px-4 py-2 font-medium text-white transition-colors hover:bg-purple-500"
+      className="w-full rounded-2xl border border-cyan-200/20 bg-[linear-gradient(135deg,rgba(34,211,238,0.96),rgba(59,130,246,0.86))] px-4 py-3 font-semibold text-slate-950 shadow-[0_22px_50px_-26px_rgba(34,211,238,0.95)] transition-all hover:-translate-y-0.5 hover:from-cyan-300 hover:to-sky-300 disabled:translate-y-0 disabled:opacity-80"
     >
       {pending ? (
         <span className="flex items-center gap-2">

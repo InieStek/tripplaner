@@ -22,14 +22,17 @@ const content = isAutoConfirmed
 <Layout title={content.heading}>
   <div class="bg-cosmic flex min-h-screen items-center justify-center p-4">
     <div
-      class="w-full max-w-sm rounded-2xl border border-white/10 bg-white/10 p-8 text-center text-white backdrop-blur-xl"
+      class="w-full max-w-md rounded-[28px] border border-white/10 bg-[linear-gradient(180deg,rgba(255,255,255,0.08),rgba(15,23,42,0.42))] p-6 text-center text-white shadow-[0_24px_70px_-40px_rgba(34,211,238,0.55)] backdrop-blur-xl sm:p-8"
     >
       <div class="mb-4 text-5xl">{content.emoji}</div>
       <h1 class="mb-3 bg-gradient-to-r from-blue-200 to-purple-200 bg-clip-text text-2xl font-bold text-transparent">
         {content.heading}
       </h1>
       <p class="mb-6 text-blue-100/80">{content.description}</p>
-      <a href="/auth/signin" class="text-sm text-purple-300 hover:underline">
+      <a
+        href="/auth/signin"
+        class="inline-flex min-h-11 items-center justify-center rounded-full border border-cyan-300/18 bg-[linear-gradient(180deg,rgba(34,211,238,0.16),rgba(15,23,42,0.72))] px-5 py-2 text-sm font-medium text-cyan-50 shadow-[0_14px_34px_-22px_rgba(34,211,238,0.7)] transition-all hover:-translate-y-0.5 hover:border-cyan-200/30"
+      >
         {content.linkText}
       </a>
     </div>

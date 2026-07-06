@@ -1,6 +1,9 @@
 import { OSM_CONTACT_EMAIL } from "astro:env/server";
 import type { CitySuggestion, PlaceSuggestion, SuggestedPoi } from "@/types";
+import { getCityLandmarkSeeds } from "@/lib/city-landmark-seeds";
 import { dedupeSuggestedPois } from "@/lib/poi-normalization-v3";
+import { limitSuggestedPoiMix } from "@/lib/poi-result-mix";
+import { getPoiRank } from "@/lib/poi-rank";
 import { getPlaceNameFromDisplayName } from "./osm-place-name";
 
 const NOMINATIM_URL = "https://nominatim.openstreetmap.org/search";
@@ -8,7 +11,8 @@ const OVERPASS_URL = "https://overpass-api.de/api/interpreter";
 const MAX_CITY_RESULTS = 6;
 const MAX_POI_RESULTS = 18;
 const SEARCH_RADIUS_METERS = 12_000;
-const LEISURE_SEARCH_RADIUS_METERS = 6_000;
+const LEISURE_SEARCH_RADIUS_METERS = 4_500;
+const SQUARE_SEARCH_RADIUS_METERS = 8_000;
 const OSM_USER_AGENT = "TripPlanner/1.0 (local dev)";
 
 interface NominatimResult {
@@ -56,7 +60,7 @@ function getCityName(result: NominatimResult) {
 }
 
 function getSummary(tags: Partial<Record<string, string>>) {
-  const parts = [tags.tourism, tags.man_made, tags.bridge, tags.historic, tags.amenity, tags.leisure]
+  const parts = [tags.tourism, tags.man_made, tags.bridge, tags.place, tags.historic, tags.amenity, tags.leisure]
     .filter((value): value is string => Boolean(value))
     .filter((value) => value !== "yes")
     .map((value) => humanizeCategory(value));
@@ -80,36 +84,15 @@ function getPoiCategory(tags: Partial<Record<string, string>>) {
     return "Bridge";
   }
 
-  return humanizeCategory(tags.tourism ?? tags.historic ?? tags.amenity ?? tags.leisure ?? "Attraction");
-}
+  if (tags.man_made === "tower") {
+    return "Viewpoint";
+  }
 
-function getPoiRank(tags: Partial<Record<string, string>>) {
-  const key =
-    tags.tourism ??
-    (tags.man_made === "bridge" || tags.bridge === "yes" ? "bridge" : null) ??
-    tags.historic ??
-    tags.amenity ??
-    tags.leisure ??
-    "attraction";
-  const weights: Record<string, number> = {
-    zoo: 140,
-    aquarium: 136,
-    theme_park: 130,
-    museum: 122,
-    gallery: 116,
-    park: 112,
-    attraction: 104,
-    viewpoint: 100,
-    bridge: 98,
-    monument: 92,
-    memorial: 86,
-    castle: 72,
-    artwork: 56,
-    garden: 44,
-    ruins: 20,
-  };
+  if (tags.place === "square") {
+    return "Attraction";
+  }
 
-  return weights[key] ?? 40;
+  return humanizeCategory(tags.tourism ?? tags.historic ?? tags.amenity ?? tags.leisure ?? tags.place ?? "Attraction");
 }
 
 function buildSearchParams(query: string) {
@@ -232,6 +215,17 @@ function buildPoiQuery(city: CitySuggestion) {
   relation["historic"~"^(monument|memorial)$"](around:${SEARCH_RADIUS_METERS},${city.lat},${city.lon});
   way["man_made"="bridge"](around:${SEARCH_RADIUS_METERS},${city.lat},${city.lon});
   relation["man_made"="bridge"](around:${SEARCH_RADIUS_METERS},${city.lat},${city.lon});
+  node["man_made"="tower"](around:${SEARCH_RADIUS_METERS},${city.lat},${city.lon});
+  way["man_made"="tower"](around:${SEARCH_RADIUS_METERS},${city.lat},${city.lon});
+  relation["man_made"="tower"](around:${SEARCH_RADIUS_METERS},${city.lat},${city.lon});
+  node["place"="square"]["wikidata"](around:${SQUARE_SEARCH_RADIUS_METERS},${city.lat},${city.lon});
+  way["place"="square"]["wikidata"](around:${SQUARE_SEARCH_RADIUS_METERS},${city.lat},${city.lon});
+  relation["place"="square"]["wikidata"](around:${SQUARE_SEARCH_RADIUS_METERS},${city.lat},${city.lon});
+  way["highway"="pedestrian"]["wikidata"](around:${SQUARE_SEARCH_RADIUS_METERS},${city.lat},${city.lon});
+  relation["highway"="pedestrian"]["wikidata"](around:${SQUARE_SEARCH_RADIUS_METERS},${city.lat},${city.lon});
+  node["amenity"~"^(arts_centre|marketplace|theatre)$"]["wikidata"](around:${SEARCH_RADIUS_METERS},${city.lat},${city.lon});
+  way["amenity"~"^(arts_centre|marketplace|theatre)$"]["wikidata"](around:${SEARCH_RADIUS_METERS},${city.lat},${city.lon});
+  relation["amenity"~"^(arts_centre|marketplace|theatre)$"]["wikidata"](around:${SEARCH_RADIUS_METERS},${city.lat},${city.lon});
 );
 out center qt;
 `.trim();
@@ -282,7 +276,7 @@ export async function fetchSuggestedPois(city: CitySuggestion) {
     })
     .filter((poi): poi is SuggestedPoi => poi !== null);
 
-  return dedupeSuggestedPois(rows)
+  return limitSuggestedPoiMix(dedupeSuggestedPois([...getCityLandmarkSeeds(city), ...rows]))
     .sort((left, right) => right.suggestionRank - left.suggestionRank || left.name.localeCompare(right.name))
     .slice(0, MAX_POI_RESULTS)
     .map((poi, index) => ({
