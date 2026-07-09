@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+﻿import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 
@@ -7,17 +7,24 @@ describe("tripplanner redesign phase 1 contracts", () => {
     const welcomeSource = readFileSync(resolve("src/components/Welcome.astro"), "utf8");
 
     expect(welcomeSource).toContain('const demoTripHref = "/trips/new?mode=demo";');
-    expect(welcomeSource).toContain("Public demo is open. Saving a real trip still requires sign-in");
+    expect(welcomeSource).toContain("See the demo version");
+    expect(welcomeSource).toContain("The demo is public. Saving a plan only requires an account");
     expect(welcomeSource).not.toContain('withNext("/auth/signin", "/trips/new?mode=demo")');
   });
 
-  it("frames the new trip page around demo-first exploration", () => {
-    const newTripSource = readFileSync(resolve("src/pages/trips/new.astro"), "utf8");
+  it("frames the landing page around benefit-led copy and CTA hierarchy", () => {
+    const welcomeSource = readFileSync(resolve("src/components/Welcome.astro"), "utf8");
 
-    expect(newTripSource).toContain("Public demo access is open. You can explore it without logging in.");
-    expect(newTripSource).toContain("Explore the NYC demo before you sign in");
-    expect(newTripSource).toContain("The demo is open to everyone.");
-    expect(newTripSource).toContain("Demo snapshot");
+    expect(welcomeSource).toContain("From idea to a ready sightseeing plan in a few clicks");
+    expect(welcomeSource).toContain("Start planning");
+    expect(welcomeSource).toContain("See the demo version");
+    expect(welcomeSource).toContain("How it works");
+    expect(welcomeSource).toContain("One World Observatory");
+    expect(welcomeSource).toContain("Times Square");
+    expect(welcomeSource).not.toContain("slice");
+    expect(welcomeSource).not.toContain("POI");
+    expect(welcomeSource).not.toContain("seed");
+    expect(welcomeSource).not.toContain("protected flow");
   });
 
   it("keeps the save flow auth-gated", () => {

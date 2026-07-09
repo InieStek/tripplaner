@@ -1,88 +1,214 @@
----
+﻿---
 import Topbar from "@/components/Topbar.astro";
+import { CalendarDays, Compass, Sparkles } from "lucide-react";
 import { withNext } from "@/lib/auth-redirect";
 
 const { user } = Astro.locals;
 const planTripHref = user ? "/trips/new" : withNext("/auth/signin", "/trips/new");
 const demoTripHref = "/trips/new?mode=demo";
+const itineraryHighlights = [
+  { day: "Fri", place: "One World Observatory", note: "Start with skyline context." },
+  { day: "Sat", place: "Times Square + Broadway", note: "Keep the center of the city easy to scan." },
+  { day: "Sun", place: "The Met + Central Park", note: "Balance museums with slower time outdoors." },
+  { day: "Mon", place: "Brooklyn Bridge + DUMBO", note: "Finish with a classic walk and photo stop." },
+];
+const howItWorksCards = [
+  {
+    icon: Sparkles,
+    title: "Choose the trip",
+    text: "Pick a city and dates. The planner shapes a ready-to-edit trip instead of starting from a blank page.",
+  },
+  {
+    icon: Compass,
+    title: "Review the places",
+    text: "Scan highlights, compare what fits, and keep the ideas that matter for this exact itinerary.",
+  },
+  {
+    icon: CalendarDays,
+    title: "Place it by day",
+    text: "Move attractions into the right day and keep the schedule readable on desktop and mobile.",
+  },
+];
 ---
 
 <div class="bg-cosmic min-h-screen w-full text-white">
-  <div class="mx-auto flex max-w-6xl flex-col gap-12 px-4 py-6 sm:px-8">
+  <div class="mx-auto flex max-w-7xl flex-col gap-12 px-4 py-6 sm:px-8">
     <Topbar />
 
-    <section class="grid gap-10 py-8 lg:grid-cols-[1.05fr_0.95fr] lg:items-center lg:py-14">
-      <div class="space-y-7">
-        <p class="text-sm font-medium tracking-[0.24em] text-cyan-300 uppercase">TripPlanner</p>
-        <div class="space-y-5">
-          <h1 class="max-w-3xl text-5xl leading-tight font-semibold tracking-tight text-white sm:text-6xl">
-            Plan a trip faster than you can open five tabs
-          </h1>
-          <p class="max-w-2xl text-lg leading-8 text-blue-100/70">
-            Start with a destination and travel dates, then jump into a public NYC demo to see the workflow before you
-            sign in. You only need an account when you want to save the trip.
+    <section
+      class="relative overflow-hidden rounded-[32px] border border-white/10 bg-[linear-gradient(180deg,rgba(7,12,22,0.72),rgba(7,12,22,0.92))] px-5 py-8 shadow-[0_24px_80px_-48px_rgba(34,211,238,0.35)] sm:px-7 lg:px-10 lg:py-12"
+    >
+      <div
+        aria-hidden="true"
+        class="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_15%_15%,rgba(34,211,238,0.16),transparent_26rem),radial-gradient(circle_at_82%_18%,rgba(59,130,246,0.18),transparent_22rem),linear-gradient(180deg,rgba(4,9,18,0.18),rgba(4,9,18,0.72))]"
+      >
+      </div>
+      <div
+        aria-hidden="true"
+        class="pointer-events-none absolute inset-x-0 bottom-0 h-56 opacity-60 blur-sm"
+        style="
+          background:
+            linear-gradient(90deg, rgba(34, 211, 238, 0.08) 0 3%, transparent 3% 7%, rgba(255, 255, 255, 0.06) 7% 10%, transparent 10% 14%, rgba(59, 130, 246, 0.1) 14% 18%, transparent 18% 23%, rgba(255, 255, 255, 0.05) 23% 27%, transparent 27% 33%, rgba(34, 211, 238, 0.08) 33% 38%, transparent 38% 44%, rgba(255, 255, 255, 0.07) 44% 49%, transparent 49% 56%, rgba(59, 130, 246, 0.08) 56% 61%, transparent 61% 67%, rgba(255, 255, 255, 0.05) 67% 73%, transparent 73% 79%, rgba(34, 211, 238, 0.07) 79% 84%, transparent 84% 100%),
+            linear-gradient(180deg, transparent 0%, rgba(8, 15, 28, 0.9) 74%, rgba(8, 15, 28, 1) 100%);
+          clip-path: polygon(0 100%, 0 66%, 5% 70%, 7% 45%, 10% 69%, 14% 62%, 17% 28%, 20% 64%, 24% 52%, 28% 18%, 32% 61%, 36% 48%, 40% 30%, 44% 57%, 49% 44%, 53% 20%, 57% 59%, 62% 50%, 66% 26%, 70% 61%, 74% 43%, 78% 16%, 82% 64%, 86% 55%, 90% 35%, 94% 68%, 100% 64%, 100% 100%);
+        "
+      >
+      </div>
+
+      <div class="relative grid gap-10 lg:grid-cols-[1.02fr_0.98fr] lg:items-center lg:gap-12">
+        <div class="space-y-7">
+          <p class="text-sm font-medium tracking-[0.24em] text-cyan-300 uppercase">TripPlanner</p>
+          <div class="space-y-5">
+            <h1 class="max-w-3xl text-5xl leading-tight font-semibold tracking-tight text-white sm:text-6xl">
+              From idea to a ready sightseeing plan in a few clicks
+            </h1>
+            <p class="max-w-2xl text-lg leading-8 text-blue-100/70">
+              Plan a trip faster than you open another browser tab. See the demo trip immediately, then log in only when
+              you are ready to save it.
+            </p>
+          </div>
+
+          <div class="flex flex-col gap-4 sm:flex-row">
+            <a
+              href={planTripHref}
+              class="inline-flex min-h-12 items-center justify-center rounded-full border border-cyan-300/30 bg-[linear-gradient(135deg,rgba(34,211,238,0.96),rgba(59,130,246,0.88))] px-6 py-3 text-base font-semibold text-slate-950 shadow-[0_18px_44px_-26px_rgba(34,211,238,0.92)] transition-transform hover:-translate-y-0.5"
+            >
+              Start planning
+            </a>
+            <a
+              href={demoTripHref}
+              class="inline-flex min-h-12 items-center justify-center rounded-full border border-white/15 bg-white/5 px-6 py-3 text-base font-medium text-white backdrop-blur transition-colors hover:bg-white/10"
+            >
+              See the demo version
+            </a>
+          </div>
+
+          <p class="text-sm text-blue-100/55">
+            The demo is public. Saving a plan only requires an account, so you can check the full flow before any
+            sign-in wall appears.
           </p>
         </div>
 
-        <div class="flex flex-col gap-4 sm:flex-row">
-          <a
-            href={planTripHref}
-            class="inline-flex items-center justify-center rounded-lg bg-cyan-400 px-6 py-3 text-base font-medium text-slate-950 transition-colors hover:bg-cyan-300"
+        <div class="grid gap-4">
+          <div
+            class="relative overflow-hidden rounded-[30px] border border-white/10 bg-[linear-gradient(180deg,rgba(255,255,255,0.08),rgba(15,23,42,0.82))] p-6 shadow-[0_24px_80px_-48px_rgba(34,211,238,0.42)] backdrop-blur-md"
           >
-            Plan my own trip
-          </a>
-          <a
-            href={demoTripHref}
-            class="inline-flex items-center justify-center rounded-lg border border-white/20 bg-white/5 px-6 py-3 text-base font-medium text-white transition-colors hover:bg-white/10"
-          >
-            See the NYC demo
-          </a>
-        </div>
+            <div
+              class="absolute inset-0 bg-[radial-gradient(circle_at_80%_10%,rgba(34,211,238,0.18),transparent_24rem)]"
+            >
+            </div>
+            <div class="relative">
+              <div class="flex items-start justify-between gap-4">
+                <div>
+                  <p class="text-sm font-medium tracking-[0.2em] text-cyan-200 uppercase">NYC preview</p>
+                  <h2 class="mt-3 text-2xl font-semibold text-white">11-19 November 2026</h2>
+                </div>
+                <span class="rounded-full border border-white/10 bg-white/5 px-3 py-1 text-xs text-blue-100/70">
+                  Public demo
+                </span>
+              </div>
 
-        <p class="text-sm text-blue-100/55">
-          Public demo is open. Saving a real trip still requires sign-in so your itinerary stays tied to your account.
+              <div class="mt-6 grid gap-3 sm:grid-cols-2">
+                <div class="rounded-2xl border border-white/10 bg-white/5 p-4">
+                  <p class="text-xs tracking-[0.2em] text-blue-100/45 uppercase">Day plan</p>
+                  <p class="mt-2 text-base font-medium text-white">Left side keeps your schedule clear</p>
+                  <p class="mt-2 text-sm leading-6 text-blue-100/65">
+                    Assign places by day without losing the bigger picture.
+                  </p>
+                </div>
+                <div class="rounded-2xl border border-white/10 bg-white/5 p-4">
+                  <p class="text-xs tracking-[0.2em] text-blue-100/45 uppercase">Discovery</p>
+                  <p class="mt-2 text-base font-medium text-white">Right side surfaces the places worth keeping</p>
+                  <p class="mt-2 text-sm leading-6 text-blue-100/65">
+                    Scan ideas quickly, then save the ones that fit the trip.
+                  </p>
+                </div>
+              </div>
+
+              <div class="mt-4 rounded-2xl border border-cyan-300/12 bg-cyan-400/8 p-4">
+                <div class="space-y-3">
+                  {
+                    itineraryHighlights.map((item) => (
+                      <div class="flex items-start gap-3 rounded-2xl border border-white/8 bg-white/5 px-3 py-3">
+                        <div class="min-w-12 rounded-xl border border-cyan-300/16 bg-cyan-400/10 px-2 py-1 text-center text-xs font-semibold tracking-[0.18em] text-cyan-100 uppercase">
+                          {item.day}
+                        </div>
+                        <div class="min-w-0">
+                          <p class="text-sm font-medium text-white">{item.place}</p>
+                          <p class="mt-1 text-xs leading-5 text-blue-100/60">{item.note}</p>
+                        </div>
+                      </div>
+                    ))
+                  }
+                </div>
+              </div>
+
+              <div class="mt-4 rounded-2xl border border-cyan-300/12 bg-cyan-400/8 p-4">
+                <p class="text-sm font-medium text-cyan-100">Ready when you are</p>
+                <p class="mt-2 text-sm leading-6 text-blue-100/70">
+                  Explore the public demo without logging in. Sign in only when you want to keep the plan.
+                </p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="space-y-5">
+      <div class="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <p class="text-sm font-medium tracking-[0.24em] text-cyan-300 uppercase">How it works</p>
+          <h2 class="mt-3 text-2xl font-semibold text-white sm:text-3xl">Three steps to a plan you can actually use</h2>
+        </div>
+        <p class="max-w-xl text-sm leading-6 text-blue-100/60">
+          The bento layout shows the path without technical jargon or the feeling that you need to understand the whole
+          system at once.
         </p>
       </div>
 
-      <div class="grid gap-4">
-        <div
-          class="rounded-[28px] border border-cyan-200/15 bg-[linear-gradient(180deg,rgba(10,18,30,0.9),rgba(5,9,16,0.82))] p-6 shadow-[0_24px_80px_-48px_rgba(34,211,238,0.4)] backdrop-blur"
-        >
-          <div class="flex items-start justify-between gap-4">
-            <div>
-              <p class="text-sm font-medium tracking-[0.2em] text-cyan-200 uppercase">NYC preview</p>
-              <h2 class="mt-3 text-2xl font-semibold text-white">11-19 November 2026</h2>
-            </div>
-            <span class="rounded-full border border-white/10 bg-white/5 px-3 py-1 text-xs text-blue-100/70">
-              Public demo
-            </span>
-          </div>
-
-          <div class="mt-6 grid gap-3 sm:grid-cols-2">
-            <div class="rounded-2xl border border-white/10 bg-white/5 p-4">
-              <p class="text-xs tracking-[0.2em] text-blue-100/45 uppercase">Day plan</p>
-              <p class="mt-2 text-base font-medium text-white">Left side keeps your schedule clear</p>
-              <p class="mt-2 text-sm leading-6 text-blue-100/65">
-                Assign places by day without losing the bigger picture.
-              </p>
-            </div>
-            <div class="rounded-2xl border border-white/10 bg-white/5 p-4">
-              <p class="text-xs tracking-[0.2em] text-blue-100/45 uppercase">Discovery</p>
-              <p class="mt-2 text-base font-medium text-white">Right side surfaces the places worth keeping</p>
-              <p class="mt-2 text-sm leading-6 text-blue-100/65">
-                Scan ideas quickly, then save the ones that fit the trip.
-              </p>
-            </div>
-          </div>
-
-          <div class="mt-4 rounded-2xl border border-cyan-300/12 bg-cyan-400/8 p-4">
-            <p class="text-sm font-medium text-cyan-100">Ready when you are</p>
-            <p class="mt-2 text-sm leading-6 text-blue-100/70">
-              Explore the public demo without logging in. Sign in only when you want to keep the plan.
-            </p>
-          </div>
-        </div>
+      <div class="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+        {
+          howItWorksCards.map(({ icon: Icon, title, text }, index) => (
+            <article
+              class:list={[
+                "card-product p-5",
+                index === 0 && "md:col-span-2 xl:col-span-1",
+                index === 2 && "md:col-span-2 xl:col-span-1",
+              ]}
+            >
+              <div class="flex items-start justify-between gap-4">
+                <div class="rounded-2xl border border-cyan-300/18 bg-cyan-400/10 p-3 text-cyan-100">
+                  <Icon className="size-5" />
+                </div>
+                <span class="rounded-full border border-white/10 bg-white/5 px-3 py-1 text-xs text-blue-100/55 uppercase">
+                  0{index + 1}
+                </span>
+              </div>
+              <h3 class="mt-5 text-xl font-semibold text-white">{title}</h3>
+              <p class="mt-3 max-w-xl text-sm leading-6 text-blue-100/65">{text}</p>
+            </article>
+          ))
+        }
       </div>
+    </section>
+
+    <section class="grid gap-4 lg:grid-cols-2">
+      <article class="card-product p-5">
+        <p class="text-xs tracking-[0.22em] text-cyan-300 uppercase">What you get</p>
+        <h3 class="mt-3 text-2xl font-semibold text-white">A plan ready to refine</h3>
+        <p class="mt-3 text-sm leading-6 text-blue-100/65">
+          You work on a real day layout instead of an empty form. That shortens the time to value and shows whether
+          TripPlanner solves your problem right away.
+        </p>
+      </article>
+      <article class="card-product p-5">
+        <p class="text-xs tracking-[0.22em] text-cyan-300 uppercase">Public demo</p>
+        <h3 class="mt-3 text-2xl font-semibold text-white">No login at the start</h3>
+        <p class="mt-3 text-sm leading-6 text-blue-100/65">
+          The demo works immediately. Login only appears when you want to save the result to your account.
+        </p>
+      </article>
     </section>
   </div>
 </div>

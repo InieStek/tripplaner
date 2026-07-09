@@ -22,6 +22,9 @@ interface Props {
     place: PlaceSuggestion;
     target: { kind: "bucket_list" } | { kind: "planned"; dayId: string };
   }) => Promise<{ ok: true } | { ok: false; error: string }>;
+  isRefreshing?: boolean;
+  isVisible?: boolean;
+  isMobilePrimary?: boolean;
 }
 
 function createMapPoint(poi: TripPoiRecord) {
@@ -54,9 +57,13 @@ export default function TripPlannerMapPanel({
   onViewportChange,
   onToggleBucketListInAllDays,
   onCreateCustomPlace,
+  isRefreshing = false,
+  isVisible = true,
+  isMobilePrimary = false,
 }: Props) {
   const [isFullscreenOpen, setIsFullscreenOpen] = useState(false);
   const [hasOpenedFullscreen, setHasOpenedFullscreen] = useState(false);
+  const shouldRenderMapSurface = isVisible || hasOpenedFullscreen;
   const planningSnapshot = useMemo(
     () => buildTripPlanningSnapshot(tripDays, pois, { activeDay, showBucketListInAllDays }),
     [activeDay, pois, showBucketListInAllDays, tripDays],
@@ -111,17 +118,29 @@ export default function TripPlannerMapPanel({
 
   return (
     <>
-      <section className="h-full rounded-[28px] border border-cyan-400/15 bg-[linear-gradient(180deg,rgba(8,18,32,0.98),rgba(3,10,24,0.92))] p-6 shadow-[0_24px_80px_-48px_rgba(34,211,238,0.42)] backdrop-blur">
+      <section
+        className={`h-full rounded-[28px] border border-cyan-400/15 bg-[linear-gradient(180deg,rgba(8,18,32,0.98),rgba(3,10,24,0.92))] shadow-[0_24px_80px_-48px_rgba(34,211,238,0.42)] backdrop-blur ${
+          isMobilePrimary ? "min-h-[calc(100vh-10rem)] p-3" : "p-6"
+        }`}
+        data-mobile-map-primary={isMobilePrimary ? "true" : undefined}
+      >
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
             <p className="text-sm font-medium tracking-[0.22em] text-cyan-300 uppercase">Planner map</p>
             <h2 className="mt-3 text-2xl font-semibold text-white">Map view that stays in step with your plan</h2>
-            <p className="mt-2 max-w-2xl text-sm leading-6 text-blue-100/65">
+            <p
+              className={`mt-2 max-w-2xl text-sm leading-6 text-blue-100/65 ${isMobilePrimary ? "hidden sm:block" : ""}`}
+            >
               Day focus, all-days mode, bucket-list visibility, and custom pins all run from the same planner state as
               the timeline, while the map itself now supports drag, wheel, and pinch exploration.
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
+            {isRefreshing ? (
+              <span className="rounded-full border border-cyan-300/15 bg-cyan-300/10 px-3 py-1 text-xs tracking-[0.16em] text-cyan-100/80 uppercase">
+                refreshing
+              </span>
+            ) : null}
             <span className="rounded-full border border-cyan-300/15 bg-cyan-300/10 px-3 py-1 text-xs tracking-[0.16em] text-cyan-100/80 uppercase">
               interactive leaflet
             </span>
@@ -141,7 +160,9 @@ export default function TripPlannerMapPanel({
         <div className="mt-5 rounded-3xl border border-cyan-300/10 bg-white/[0.04] p-4">
           {controlBar}
 
-          <div className="mt-4 grid gap-3 text-xs text-blue-100/65 sm:grid-cols-3">
+          <div
+            className={`mt-4 gap-3 text-xs text-blue-100/65 sm:grid-cols-3 ${isMobilePrimary ? "hidden sm:grid" : "grid"}`}
+          >
             <span className="rounded-2xl border border-emerald-300/20 bg-emerald-300/10 px-3 py-3 text-emerald-100">
               {planningSnapshot.visibleMapPois.length} points in current focus
             </span>
@@ -155,12 +176,26 @@ export default function TripPlannerMapPanel({
         </div>
 
         <div className="mt-5 overflow-hidden rounded-2xl border border-white/10 bg-[#0b1220]">
-          <TripMapSurface
-            centerPoint={cityPoint}
-            poiPoints={mapPoints}
-            viewport={viewport}
-            onViewportChange={onViewportChange}
-          />
+          {shouldRenderMapSurface ? (
+            <TripMapSurface
+              centerPoint={cityPoint}
+              poiPoints={mapPoints}
+              viewport={viewport}
+              onViewportChange={onViewportChange}
+              aspectClass={isMobilePrimary ? "h-[58vh] min-h-[22rem]" : undefined}
+            />
+          ) : (
+            <div className={`${isMobilePrimary ? "h-[58vh] min-h-[22rem]" : "aspect-[760/420]"} p-5`}>
+              <div className="flex h-full items-center justify-center rounded-2xl border border-white/10 bg-[radial-gradient(circle_at_top,rgba(34,211,238,0.08),rgba(15,23,42,0.65))]">
+                <div className="max-w-sm text-center">
+                  <p className="text-sm font-medium text-white">Map preview loads when this panel becomes active.</p>
+                  <p className="mt-2 text-sm text-blue-100/65">
+                    We delay the heavy map surface on hidden mobile views so the planner stays responsive.
+                  </p>
+                </div>
+              </div>
+            </div>
+          )}
           {planningSnapshot.visibleMapPois.length === 0 ? (
             <div className="border-t border-white/10 bg-slate-950/85 p-4">
               <p className="text-sm font-medium text-white">No planned points for this day yet.</p>
@@ -184,14 +219,18 @@ export default function TripPlannerMapPanel({
           ) : null}
         </div>
 
-        <div className="mt-4 flex flex-wrap items-center gap-3 text-xs text-blue-100/60">
+        <div
+          className={`mt-4 flex-wrap items-center gap-3 text-xs text-blue-100/60 ${isMobilePrimary ? "hidden sm:flex" : "flex"}`}
+        >
           <span>{planningSnapshot.visibleMapPois.length} visible trip places on the preview map</span>
           <span>Center: {trip.cityDisplayName}</span>
           <span>OpenStreetMap tiles</span>
           <span>Viewport refit follows the same planner state as the timeline</span>
         </div>
 
-        <div className="mt-4 grid gap-2 rounded-xl border border-white/10 bg-slate-950/55 p-3 text-xs text-blue-100/70 sm:grid-cols-2">
+        <div
+          className={`mt-4 gap-2 rounded-xl border border-white/10 bg-slate-950/55 p-3 text-xs text-blue-100/70 sm:grid-cols-2 ${isMobilePrimary ? "hidden sm:grid" : "grid"}`}
+        >
           <div className="flex items-center gap-2">
             <span className="flex size-6 items-center justify-center rounded-full border border-sky-200/75 bg-sky-300 text-[11px] font-semibold text-slate-950">
               1
@@ -224,7 +263,9 @@ export default function TripPlannerMapPanel({
           </div>
         </div>
 
-        <TripCustomPlaceCreator tripDays={tripDays} onCreateCustomPlace={onCreateCustomPlace} />
+        <div className={isMobilePrimary ? "hidden sm:block" : ""}>
+          <TripCustomPlaceCreator tripDays={tripDays} onCreateCustomPlace={onCreateCustomPlace} />
+        </div>
       </section>
 
       {hasOpenedFullscreen ? (

@@ -1,10 +1,11 @@
 import type { APIRoute } from "astro";
-import { createCustomTripPoi, createTripCustomPoiStore } from "@/lib/trip-custom-poi";
+import { createCustomTripPoi, createSuggestedTripPoi, createTripCustomPoiStore } from "@/lib/trip-custom-poi";
 import { createClient } from "@/lib/supabase";
-import type { PlaceSuggestion } from "@/types";
+import type { PlaceSuggestion, SuggestedPoi } from "@/types";
 
 interface CreateCustomPlacePayload {
   place?: PlaceSuggestion;
+  suggestedPoi?: SuggestedPoi;
   target?: { kind?: "bucket_list" | "planned"; dayId?: string };
 }
 
@@ -24,26 +25,38 @@ export const POST: APIRoute = async (context) => {
   }
 
   const payload = (await context.request.json()) as CreateCustomPlacePayload;
-  if (!payload.place || !payload.target?.kind) {
+  if (!payload.target?.kind || (!payload.place && !payload.suggestedPoi)) {
     return Response.json({ error: "Choose a place before adding it to your trip." }, { status: 400 });
   }
 
-  const result = await createCustomTripPoi(createTripCustomPoiStore(supabase), {
-    tripId,
-    userId: context.locals.user.id,
-    input: {
-      place: payload.place,
-      target:
-        payload.target.kind === "planned"
-          ? {
-              kind: "planned",
-              dayId: typeof payload.target.dayId === "string" ? payload.target.dayId : "",
-            }
-          : {
-              kind: "bucket_list",
-            },
-    },
-  });
+  const target =
+    payload.target.kind === "planned"
+      ? {
+          kind: "planned",
+          dayId: typeof payload.target.dayId === "string" ? payload.target.dayId : "",
+        }
+      : {
+          kind: "bucket_list",
+        };
+
+  const store = createTripCustomPoiStore(supabase);
+  const result = payload.suggestedPoi
+    ? await createSuggestedTripPoi(store, {
+        tripId,
+        userId: context.locals.user.id,
+        input: {
+          place: payload.suggestedPoi,
+          target,
+        },
+      })
+    : await createCustomTripPoi(store, {
+        tripId,
+        userId: context.locals.user.id,
+        input: {
+          place: payload.place,
+          target,
+        },
+      });
 
   if (!result.ok) {
     return Response.json({ error: result.message }, { status: result.status });

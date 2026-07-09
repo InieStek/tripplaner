@@ -1,6 +1,7 @@
 ---
 import "../styles/global.css";
 import Banner from "@/components/Banner.astro";
+import ClientToastProvider from "@/components/ClientToastProvider";
 import { missingConfigs } from "@/lib/config-status";
 
 interface Props {
@@ -11,7 +12,7 @@ const { title = "TripPlanner" } = Astro.props;
 ---
 
 <!doctype html>
-<html lang="en">
+<html lang="en" class="dark">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width" />
@@ -43,6 +44,7 @@ const { title = "TripPlanner" } = Astro.props;
       ))
     }
     <slot />
+    <ClientToastProvider client:load />
   </body>
 </html>
 
