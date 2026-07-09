@@ -1,5 +1,5 @@
 import { mapTripPoi } from "./trips";
-import type { PlaceSuggestion, TripPoiRecord } from "@/types";
+import type { PlaceSuggestion, SuggestedPoi, TripPoiRecord } from "@/types";
 
 type Row = Record<string, unknown>;
 
@@ -48,6 +48,29 @@ export interface TripCustomPoiStore {
       raw_payload: Record<string, unknown>;
     },
   ): Promise<Row | null>;
+}
+
+interface TripPoiInsertRow {
+  source_provider: "openstreetmap";
+  source_id: string;
+  source_type: string;
+  status: "bucket_list" | "planned";
+  day_id: string | null;
+  suggestion_rank: number;
+  name: string;
+  category: string;
+  summary: string | null;
+  lat: number;
+  lon: number;
+  raw_payload: Record<string, unknown>;
+}
+
+type TripSuggestedPoiInsertRow = TripPoiInsertRow & {
+  status: "suggested" | "bucket_list" | "planned";
+};
+
+export interface TripSuggestedPoiStore extends TripCustomPoiStore {
+  insertSuggestedTripPoi(tripId: string, row: TripSuggestedPoiInsertRow): Promise<Row | null>;
 }
 
 function isValidCoordinate(lat: number, lon: number) {
@@ -149,6 +172,69 @@ export async function createCustomTripPoi(
   };
 }
 
+export async function createSuggestedTripPoi(
+  store: TripSuggestedPoiStore,
+  request: CreateCustomTripPoiRequest & { input: { place: SuggestedPoi; target: CreateCustomTripPoiTarget } },
+): Promise<CreateCustomTripPoiResult> {
+  const ownedTrip = await store.getOwnedTrip(request.tripId, request.userId);
+  if (!ownedTrip) {
+    return {
+      ok: false,
+      status: 404,
+      message: "Trip not found.",
+    };
+  }
+
+  let dayId: string | null = null;
+  if (request.input.target.kind === "planned") {
+    dayId = request.input.target.dayId.trim();
+    if (!dayId) {
+      return {
+        ok: false,
+        status: 400,
+        message: "Choose a trip day before assigning this attraction.",
+      };
+    }
+
+    const tripDay = await store.getTripDay(request.tripId, dayId);
+    if (!tripDay) {
+      return {
+        ok: false,
+        status: 404,
+        message: "Trip day not found.",
+      };
+    }
+  }
+
+  const insertedPoi = await store.insertSuggestedTripPoi(request.tripId, {
+    source_provider: "openstreetmap",
+    source_id: request.input.place.sourceId,
+    source_type: request.input.place.sourceType,
+    status: request.input.target.kind,
+    day_id: dayId,
+    suggestion_rank: request.input.place.suggestionRank,
+    name: request.input.place.name,
+    category: request.input.place.category,
+    summary: request.input.place.summary,
+    lat: request.input.place.lat,
+    lon: request.input.place.lon,
+    raw_payload: request.input.place.rawPayload,
+  });
+
+  if (!insertedPoi) {
+    return {
+      ok: false,
+      status: 500,
+      message: "We could not add this place right now.",
+    };
+  }
+
+  return {
+    ok: true,
+    poi: mapTripPoi(insertedPoi),
+  };
+}
+
 interface QueryResult {
   data: Row | null;
   error: unknown;
@@ -202,7 +288,19 @@ export function createTripCustomPoiStore(supabase: SupabaseLikeClient) {
 
       return result.data.suggestion_rank + 1;
     },
-    async insertTripPoi(tripId: string, row) {
+    async insertTripPoi(tripId: string, row: TripPoiInsertRow) {
+      const result = await supabase
+        .from("trip_pois")
+        .insert({
+          trip_id: tripId,
+          ...row,
+        })
+        .select("*")
+        .single();
+
+      return result.error ? null : result.data;
+    },
+    async insertSuggestedTripPoi(tripId: string, row: TripSuggestedPoiInsertRow) {
       const result = await supabase
         .from("trip_pois")
         .insert({

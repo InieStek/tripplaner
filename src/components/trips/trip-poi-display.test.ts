@@ -53,7 +53,7 @@ describe("trip poi display helpers", () => {
     expect(groups.viewpoint).toHaveLength(1);
     expect(groups.restaurant).toHaveLength(1);
     expect(groups.attraction).toHaveLength(1);
-    expect(getTripPoiDisplayGroupLabel("museum")).toBe("Muzea");
-    expect(getTripPoiThumbnailUrl(makePoi({ category: "Museum" }))).toContain("images.unsplash.com");
+    expect(getTripPoiDisplayGroupLabel("museum")).toBe("Museums");
+    expect(getTripPoiThumbnailUrl(makePoi({ category: "Museum" }))).toBe("");
   });
 });

@@ -3,15 +3,18 @@ import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 
 describe("TripPlanningShell source contracts", () => {
-  it("keeps planner workspace and map panel inside one shared shell", () => {
+  it("keeps schedule, discover, and map panels inside one shared shell", () => {
     const shellSource = readFileSync(resolve("src/components/trips/TripPlanningShell.tsx"), "utf8");
+    const mobileNavSource = readFileSync(resolve("src/components/trips/MobilePlannerNav.tsx"), "utf8");
 
     expect(shellSource).toContain('const [mobileView, setMobileView] = useState<MobilePlannerView>("plan");');
-    expect(shellSource).toContain("Plan day first");
-    expect(shellSource).toContain("Discover");
-    expect(shellSource).toContain("Map");
+    expect(mobileNavSource).toContain("Plan");
+    expect(mobileNavSource).toContain("Discover");
+    expect(mobileNavSource).toContain("Map");
     expect(shellSource).toContain("<TripPlannerMapPanel");
-    expect(shellSource).toContain("<TripPlannerWorkspace");
+    expect(shellSource).toContain("<SchedulePanel");
+    expect(shellSource).toContain("<DiscoverPanel");
+    expect(shellSource).toContain("<MobilePlannerNav");
     expect(shellSource).toContain("const [activeDay, setActiveDay] = useState<TripPlanningActiveDay>(null);");
     expect(shellSource).toContain(
       "const [tripMapViewport, setTripMapViewport] = useState<TripMapViewport | null>(null);",
@@ -19,9 +22,29 @@ describe("TripPlanningShell source contracts", () => {
     expect(shellSource).toContain(
       'mobileMode={isCompactLayout ? (mobileView === "discover" ? "discover" : "plan") : undefined}',
     );
-    expect(shellSource).toContain("visibleMapPoiIds={visibleMapPoiIds}");
+    expect(shellSource).toContain('className={mobileView === "plan" ? "min-w-0" : "hidden xl:block"}');
+    expect(shellSource).toContain('className={mobileView === "discover" ? "min-w-0" : "hidden xl:block"}');
+    expect(shellSource).toContain("visibleMapPoiIds.includes(poi.id)");
     expect(shellSource).toContain("onCreateCustomPlace={createCustomPlace}");
     expect(shellSource).toContain("setPois((current) => upsertTripPoi(current, payload.poi));");
+    expect(shellSource).toContain("xl:sticky xl:top-6");
+  });
+
+  it("provides shared shadcn-style primitives for the redesign", () => {
+    const buttonSource = readFileSync(resolve("src/components/ui/button.tsx"), "utf8");
+    const tabsSource = readFileSync(resolve("src/components/ui/tabs.tsx"), "utf8");
+    const accordionSource = readFileSync(resolve("src/components/ui/accordion.tsx"), "utf8");
+    const dialogSource = readFileSync(resolve("src/components/ui/dialog.tsx"), "utf8");
+    const sonnerSource = readFileSync(resolve("src/components/ui/sonner.tsx"), "utf8");
+    const globalSource = readFileSync(resolve("src/styles/global.css"), "utf8");
+
+    expect(buttonSource).toContain("buttonVariants");
+    expect(tabsSource).toContain("@radix-ui/react-tabs");
+    expect(accordionSource).toContain("@radix-ui/react-accordion");
+    expect(dialogSource).toContain("@radix-ui/react-dialog");
+    expect(sonnerSource).toContain("sonner");
+    expect(globalSource).toContain("--app-panel");
+    expect(globalSource).toContain("@utility panel-product");
   });
 
   it("mounts fullscreen map UI lazily", () => {

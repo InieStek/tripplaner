@@ -1,19 +1,31 @@
 import { useState } from "react";
 import type * as React from "react";
-import { LogIn, Mail } from "lucide-react";
+import { KeyRound, LogIn, Mail } from "lucide-react";
+import { toast } from "sonner";
 import { FormField } from "@/components/auth/FormField";
+import { PasswordToggle } from "@/components/auth/PasswordToggle";
 import { SubmitButton } from "@/components/auth/SubmitButton";
 import { ServerError } from "@/components/auth/ServerError";
 import { Button } from "@/components/ui/button";
+import { isOtpDisabledAuthMessage } from "@/lib/auth-otp";
 
 interface Props {
   serverError?: string | null;
   nextPath?: string | null;
 }
 
+type AuthMode = "otp" | "password";
+
+const OTP_DISABLED_MESSAGE = "One-time code sign-in is currently disabled. Use password sign-in instead.";
+
 export default function SignInForm({ serverError, nextPath }: Props) {
+  const [authMode, setAuthMode] = useState<AuthMode>(isOtpDisabledAuthMessage(serverError) ? "password" : "otp");
   const [email, setEmail] = useState("");
-  const [errors, setErrors] = useState<{ email?: string }>({});
+  const [password, setPassword] = useState("");
+  const [isPasswordVisible, setIsPasswordVisible] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [clientError, setClientError] = useState<string | null>(null);
+  const [errors, setErrors] = useState<{ email?: string; password?: string }>({});
 
   function validate() {
     const next: typeof errors = {};
@@ -22,19 +34,69 @@ export default function SignInForm({ serverError, nextPath }: Props) {
     } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
       next.email = "Enter a valid email address";
     }
+
+    if (authMode === "password" && !password.trim()) {
+      next.password = "Password is required";
+    }
+
     setErrors(next);
     return Object.keys(next).length === 0;
   }
 
   function clearError(field: keyof typeof errors) {
-    if (errors[field]) setErrors((prev) => ({ ...prev, [field]: undefined }));
-  }
-
-  function handleSubmit(e: React.SyntheticEvent<HTMLFormElement, SubmitEvent>) {
-    if (!validate()) {
-      e.preventDefault();
+    if (errors[field]) {
+      setErrors((prev) => ({ ...prev, [field]: undefined }));
     }
   }
+
+  async function handleSubmit(event: React.SyntheticEvent<HTMLFormElement, SubmitEvent>) {
+    event.preventDefault();
+    setClientError(null);
+
+    if (isSubmitting || !validate()) {
+      return;
+    }
+
+    setIsSubmitting(true);
+
+    try {
+      const form = new FormData(event.currentTarget);
+      form.set("authMode", authMode);
+
+      const response = await fetch(event.currentTarget.action, {
+        method: "POST",
+        headers: {
+          Accept: "application/json",
+        },
+        body: form,
+      });
+      const payload = (await response.json()) as {
+        error?: string;
+        fallbackToPassword?: boolean;
+        redirectTo?: string;
+      };
+
+      if (!response.ok) {
+        if (payload.fallbackToPassword) {
+          setAuthMode("password");
+          toast.error(OTP_DISABLED_MESSAGE);
+        }
+
+        setClientError(payload.error ?? "We could not sign you in right now.");
+        return;
+      }
+
+      if (payload.redirectTo) {
+        window.location.assign(payload.redirectTo);
+      }
+    } catch (error) {
+      setClientError(error instanceof Error ? error.message : "We could not sign you in right now.");
+    } finally {
+      setIsSubmitting(false);
+    }
+  }
+
+  const effectiveServerError = clientError ?? (isOtpDisabledAuthMessage(serverError) ? null : serverError);
 
   return (
     <form method="POST" action="/api/auth/signin" className="space-y-4" onSubmit={handleSubmit} noValidate>
@@ -47,17 +109,61 @@ export default function SignInForm({ serverError, nextPath }: Props) {
         onChange={(value) => {
           setEmail(value);
           clearError("email");
+          setClientError(null);
         }}
         placeholder="you@example.com"
         error={errors.email}
         icon={<Mail className="size-4" />}
       />
 
-      <ServerError message={serverError} />
+      {authMode === "password" ? (
+        <FormField
+          id="password"
+          type={isPasswordVisible ? "text" : "password"}
+          label="Password"
+          value={password}
+          onChange={(value) => {
+            setPassword(value);
+            clearError("password");
+            setClientError(null);
+          }}
+          placeholder="Enter your password"
+          error={errors.password}
+          icon={<KeyRound className="size-4" />}
+          endContent={
+            <PasswordToggle
+              visible={isPasswordVisible}
+              onToggle={() => {
+                setIsPasswordVisible((current) => !current);
+              }}
+            />
+          }
+        />
+      ) : null}
 
-      <SubmitButton pendingText="Sending link..." icon={<LogIn className="size-4" />}>
-        Email me a sign-in link
+      <ServerError message={effectiveServerError} />
+
+      <SubmitButton
+        pendingText={authMode === "password" ? "Signing in..." : "Sending link..."}
+        icon={authMode === "password" ? <KeyRound className="size-4" /> : <LogIn className="size-4" />}
+        pendingOverride={isSubmitting}
+      >
+        {authMode === "password" ? "Sign in with password" : "Email me a sign-in link"}
       </SubmitButton>
+
+      <div className="flex items-center justify-between gap-3 text-xs text-blue-100/55">
+        <span>{authMode === "otp" ? "Use email-only sign-in first." : "Password mode is active."}</span>
+        <button
+          type="button"
+          className="text-cyan-100 transition-colors hover:text-white"
+          onClick={() => {
+            setAuthMode((current) => (current === "otp" ? "password" : "otp"));
+            setClientError(null);
+          }}
+        >
+          {authMode === "otp" ? "Use password instead" : "Back to sign-in link"}
+        </button>
+      </div>
 
       <div className="relative py-1">
         <div className="absolute inset-0 flex items-center">

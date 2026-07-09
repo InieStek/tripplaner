@@ -140,6 +140,8 @@ export default function TripInteractiveMapSurface({
   const leafletRef = useRef<typeof import("leaflet") | null>(null);
   const [isReady, setIsReady] = useState(false);
   const [hasTileLayerError, setHasTileLayerError] = useState(false);
+  const [isTileLayerUnavailable, setIsTileLayerUnavailable] = useState(false);
+  const [activeTileProviderIndex, setActiveTileProviderIndex] = useState(0);
   const [zoomLevel, setZoomLevel] = useState<number | null>(null);
   const points = useMemo(() => [centerPoint, ...poiPoints], [centerPoint, poiPoints]);
   const bounds = useMemo<TripMapBounds>(() => buildTripMapBounds(centerPoint, poiPoints), [centerPoint, poiPoints]);
@@ -192,6 +194,8 @@ export default function TripInteractiveMapSurface({
 
       const addTileProvider = (providerIndex: number) => {
         if (providerIndex >= MAP_TILE_PROVIDERS.length) {
+          setIsTileLayerUnavailable(true);
+          setIsReady(true);
           return;
         }
 
@@ -205,6 +209,8 @@ export default function TripInteractiveMapSurface({
         });
 
         tileLayer.once("load", () => {
+          setActiveTileProviderIndex(providerIndex);
+          setIsTileLayerUnavailable(false);
           setIsReady(true);
         });
         tileLayer.once("tileerror", () => {
@@ -283,6 +289,7 @@ export default function TripInteractiveMapSurface({
       lastAutoFitBoundsKeyRef.current = null;
       setIsReady(false);
       setHasTileLayerError(false);
+      setIsTileLayerUnavailable(false);
     };
   }, []);
 
@@ -417,16 +424,33 @@ export default function TripInteractiveMapSurface({
         </div>
       </div>
 
-      <div ref={containerRef} className="trip-leaflet-map absolute inset-0 z-0 bg-slate-200" />
+      <div
+        ref={containerRef}
+        className={`trip-leaflet-map absolute inset-0 z-0 bg-slate-200 ${isTileLayerUnavailable ? "opacity-0" : "opacity-100"}`}
+      />
 
       <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_top,rgba(34,211,238,0.12),transparent_55%)]" />
+
+      {isTileLayerUnavailable ? (
+        <div className="absolute inset-0 z-20 flex items-center justify-center bg-[linear-gradient(135deg,rgba(8,18,32,0.96),rgba(15,23,42,0.92))] p-6 text-center">
+          <div className="max-w-md rounded-2xl border border-white/10 bg-white/5 p-5 shadow-lg shadow-black/30 backdrop-blur">
+            <p className="text-sm font-medium text-white">Map tiles are unavailable right now.</p>
+            <p className="mt-2 text-sm leading-6 text-blue-100/65">
+              The planner kept your day and place state intact, but the street layer could not be loaded from any
+              provider. Try recentering later or reopen the fullscreen map.
+            </p>
+          </div>
+        </div>
+      ) : null}
 
       <div
         aria-live="polite"
         className="absolute top-3 right-3 z-20 flex items-center gap-2 rounded-full border border-white/10 bg-slate-950/80 px-3 py-2 text-[11px] font-medium text-blue-100/80 shadow-lg shadow-black/20 backdrop-blur"
       >
         <span>{isReady ? `Zoom ${zoomLevel ?? "..."}` : "Loading map..."}</span>
-        {hasTileLayerError ? <span className="text-amber-100">using backup tiles</span> : null}
+        {hasTileLayerError && !isTileLayerUnavailable && activeTileProviderIndex > 0 ? (
+          <span className="text-amber-100">using backup tiles</span>
+        ) : null}
         <button
           type="button"
           className="rounded-full border border-cyan-300/25 bg-cyan-300/10 px-2 py-1 text-cyan-100 transition-colors hover:bg-cyan-300/20"

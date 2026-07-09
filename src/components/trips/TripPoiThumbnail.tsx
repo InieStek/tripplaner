@@ -16,6 +16,7 @@ interface Props {
 export default function TripPoiThumbnail({ poi, compact = false }: Props) {
   const group = getTripPoiDisplayGroup(poi);
   const [failedThumbnailUrl, setFailedThumbnailUrl] = useState<string | null>(null);
+  const [loadedThumbnailUrl, setLoadedThumbnailUrl] = useState<string | null>(null);
   const thumbnailUrl = getTripPoiThumbnailUrl(poi);
 
   return (
@@ -24,7 +25,7 @@ export default function TripPoiThumbnail({ poi, compact = false }: Props) {
         compact ? "aspect-[4/3]" : "aspect-[16/10]"
       } bg-slate-950/80`}
     >
-      {failedThumbnailUrl !== thumbnailUrl ? (
+      {thumbnailUrl && failedThumbnailUrl !== thumbnailUrl ? (
         <img
           src={thumbnailUrl}
           alt=""
@@ -32,12 +33,19 @@ export default function TripPoiThumbnail({ poi, compact = false }: Props) {
           decoding="async"
           referrerPolicy="no-referrer"
           className="absolute inset-0 h-full w-full object-cover"
+          onLoad={() => {
+            setLoadedThumbnailUrl(thumbnailUrl);
+          }}
           onError={() => {
             setFailedThumbnailUrl(thumbnailUrl);
+            setLoadedThumbnailUrl(null);
           }}
         />
       ) : null}
 
+      {!thumbnailUrl || loadedThumbnailUrl !== thumbnailUrl ? (
+        <div className="absolute inset-0 animate-pulse bg-white/[0.06]" data-thumbnail-skeleton />
+      ) : null}
       <div className={`absolute inset-0 bg-gradient-to-br ${getTripPoiDisplayAccentClass(group)}`} />
       <div className="absolute inset-0 bg-[radial-gradient(circle_at_top_left,rgba(255,255,255,0.2),transparent_48%)]" />
 

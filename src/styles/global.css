@@ -4,7 +4,21 @@
 @custom-variant dark (&:is(.dark *));
 
 :root {
-  --radius: 0.625rem;
+  --radius: 1rem;
+  --app-bg: #050816;
+  --app-bg-soft: #08111f;
+  --app-panel: rgba(15, 23, 42, 0.82);
+  --app-panel-solid: #0f172a;
+  --app-card: rgba(255, 255, 255, 0.06);
+  --app-card-elevated: rgba(15, 23, 42, 0.92);
+  --app-border: rgba(255, 255, 255, 0.1);
+  --app-border-strong: rgba(103, 232, 249, 0.24);
+  --app-accent: #22d3ee;
+  --app-accent-strong: #67e8f9;
+  --app-muted: rgba(191, 219, 254, 0.68);
+  --app-muted-soft: rgba(191, 219, 254, 0.48);
+  --app-danger: #f87171;
+  --app-shadow: 0 24px 80px -48px rgba(34, 211, 238, 0.42);
   --background: oklch(1 0 0);
   --foreground: oklch(0.145 0 0);
   --card: oklch(1 0 0);
@@ -39,19 +53,19 @@
 }
 
 .dark {
-  --background: oklch(0.145 0 0);
-  --foreground: oklch(0.985 0 0);
-  --card: oklch(0.205 0 0);
+  --background: oklch(0.12 0.024 264);
+  --foreground: oklch(0.985 0.012 240);
+  --card: oklch(0.19 0.034 260);
   --card-foreground: oklch(0.985 0 0);
   --popover: oklch(0.205 0 0);
   --popover-foreground: oklch(0.985 0 0);
-  --primary: oklch(0.922 0 0);
-  --primary-foreground: oklch(0.205 0 0);
-  --secondary: oklch(0.269 0 0);
+  --primary: oklch(0.82 0.145 220);
+  --primary-foreground: oklch(0.16 0.032 248);
+  --secondary: oklch(0.27 0.046 258);
   --secondary-foreground: oklch(0.985 0 0);
   --muted: oklch(0.269 0 0);
   --muted-foreground: oklch(0.708 0 0);
-  --accent: oklch(0.269 0 0);
+  --accent: oklch(0.31 0.074 236);
   --accent-foreground: oklch(0.985 0 0);
   --destructive: oklch(0.704 0.191 22.216);
   --border: oklch(1 0 0 / 10%);
@@ -108,10 +122,42 @@
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-ring: var(--sidebar-ring);
+  --color-app-bg: var(--app-bg);
+  --color-app-bg-soft: var(--app-bg-soft);
+  --color-app-panel: var(--app-panel);
+  --color-app-panel-solid: var(--app-panel-solid);
+  --color-app-card: var(--app-card);
+  --color-app-card-elevated: var(--app-card-elevated);
+  --color-app-border: var(--app-border);
+  --color-app-border-strong: var(--app-border-strong);
+  --color-app-accent: var(--app-accent);
+  --color-app-accent-strong: var(--app-accent-strong);
+  --color-app-muted: var(--app-muted);
+  --color-app-muted-soft: var(--app-muted-soft);
+  --color-app-danger: var(--app-danger);
+  --shadow-product: var(--app-shadow);
 }
 
 @utility bg-cosmic {
-  background-image: linear-gradient(to bottom, #0a0e1a, #0f1529, #0a0e1a);
+  background:
+    radial-gradient(circle at 18% 12%, rgba(34, 211, 238, 0.14), transparent 32rem),
+    radial-gradient(circle at 84% 22%, rgba(59, 130, 246, 0.12), transparent 30rem),
+    linear-gradient(to bottom, #050816, #08111f 48%, #050816);
+}
+
+@utility card-product {
+  border: 1px solid var(--app-border);
+  background: var(--app-card);
+  border-radius: calc(var(--radius) + 0.5rem);
+  box-shadow: var(--app-shadow);
+  backdrop-filter: blur(18px);
+}
+
+@utility panel-product {
+  border: 1px solid var(--app-border);
+  background: linear-gradient(180deg, rgba(15, 23, 42, 0.94), rgba(7, 13, 24, 0.92));
+  border-radius: calc(var(--radius) + 0.75rem);
+  box-shadow: var(--app-shadow);
 }
 
 @layer base {
@@ -123,7 +169,7 @@
   }
   body {
     @apply bg-background text-foreground;
-    background-color: #050816;
+    background-color: var(--app-bg);
     color: #eef2ff;
     font-family:
       "Inter",

@@ -1,16 +1,13 @@
 import type { RefCallback } from "react";
 import { LoaderCircle, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import TripPlannerAssignPicker, {
   type TripPlannerPickerState,
   type TripPlannerPoiCardContext,
 } from "@/components/trips/TripPlannerAssignPicker";
 import TripPoiThumbnail from "@/components/trips/TripPoiThumbnail";
-import {
-  getTripPoiDisplayGroup,
-  getTripPoiDisplayGroupLabel,
-  getTripPoiThumbnailUrl,
-} from "@/components/trips/trip-poi-display";
+import { getTripPoiDisplayGroup, getTripPoiDisplayGroupLabel } from "@/components/trips/trip-poi-display";
 import type { TripDay, TripPoiRecord } from "@/types";
 
 interface Props {
@@ -19,7 +16,9 @@ interface Props {
   hasOpenPicker: boolean;
   isPending: boolean;
   mapVisibilityLabel?: string | null;
+  openDetailsValue?: string;
   onAssignToDay: (poi: TripPoiRecord, day: TripDay) => void;
+  onDetailsValueChange?: (nextValue: string) => void;
   onMoveToBucketList: (poi: TripPoiRecord) => void;
   onTogglePicker: (next: TripPlannerPickerState | null) => void;
   pickerState: TripPlannerPickerState | null;
@@ -66,7 +65,9 @@ export default function TripPlannerPoiCard({
   hasOpenPicker,
   isPending,
   mapVisibilityLabel,
+  openDetailsValue,
   onAssignToDay,
+  onDetailsValueChange,
   onMoveToBucketList,
   onTogglePicker,
   pickerState,
@@ -75,7 +76,6 @@ export default function TripPlannerPoiCard({
   tripDays,
 }: Props) {
   const displayGroup = getTripPoiDisplayGroup(poi);
-  const thumbnailUrl = getTripPoiThumbnailUrl(poi);
 
   return (
     <article
@@ -84,12 +84,12 @@ export default function TripPlannerPoiCard({
         hasOpenPicker ? "z-30" : "z-0"
       }`}
     >
-      <div className="grid gap-3 md:grid-cols-[120px_minmax(0,1fr)]">
+      <div className="grid gap-3 min-[1500px]:grid-cols-[120px_minmax(0,1fr)]">
         <TripPoiThumbnail poi={poi} compact />
 
         <div className="min-w-0">
           <div className="flex flex-wrap items-start justify-between gap-3">
-            <div className="min-w-0">
+            <div className="max-w-full min-w-0">
               <div className="flex flex-wrap items-center gap-2">
                 <h3 className="truncate text-base font-semibold text-white">{poi.name}</h3>
                 <span className={`rounded-full border px-2.5 py-1 text-[11px] ${stateTone(poi.status)}`}>
@@ -122,42 +122,49 @@ export default function TripPlannerPoiCard({
                 {mapVisibilityLabel}
               </span>
             ) : null}
-            <span className="rounded-full border border-white/10 bg-white/5 px-2.5 py-1">
-              {thumbnailUrl.includes("images.unsplash.com") ? "Photo-backed thumbnail" : "Fallback thumbnail"}
-            </span>
+            <span className="rounded-full border border-white/10 bg-white/5 px-2.5 py-1">Category fallback art</span>
           </div>
         </div>
       </div>
 
-      <details className="mt-3 rounded-2xl border border-white/10 bg-slate-950/45 px-4 py-3">
-        <summary className="flex cursor-pointer list-none items-center justify-between gap-3 text-sm font-medium text-white">
-          <span>Details</span>
-          <span className="text-xs tracking-[0.18em] text-blue-100/45 uppercase">
-            {context === "planned" ? "Planned place" : "Discovery place"}
-          </span>
-        </summary>
-
-        <div className="mt-3 grid gap-3 text-sm text-blue-100/65 md:grid-cols-2">
-          <div className="rounded-xl border border-white/10 bg-white/5 p-3">
-            <p className="text-xs tracking-[0.18em] text-blue-100/45 uppercase">Map state</p>
-            <p className="mt-2 text-white">
-              {poi.status === "planned" && poi.dayId
-                ? `Assigned to ${dayLabel(tripDays.find((day) => day.id === poi.dayId) ?? tripDays[0])}`
-                : "Not assigned yet"}
-            </p>
-            <p className="mt-2 text-xs text-blue-100/55">
-              {mapVisibilityLabel ?? "Visibility follows the active day and bucket-list toggle."}
-            </p>
-          </div>
-          <div className="rounded-xl border border-white/10 bg-white/5 p-3">
-            <p className="text-xs tracking-[0.18em] text-blue-100/45 uppercase">Source</p>
-            <p className="mt-2 text-white">{poi.isCustom ? "Custom place" : "Suggested place"}</p>
-            <p className="mt-2 text-xs text-blue-100/55">
-              Provider: {poi.sourceProvider} - rank #{poi.suggestionRank}
-            </p>
-          </div>
-        </div>
-      </details>
+      <Accordion
+        type="single"
+        collapsible
+        value={openDetailsValue}
+        onValueChange={onDetailsValueChange}
+        className="mt-3 rounded-2xl border border-white/10 bg-slate-950/45 px-4"
+      >
+        <AccordionItem value={poi.id} className="border-b-0">
+          <AccordionTrigger>
+            <span>Details</span>
+            <span className="ml-auto text-xs tracking-[0.18em] text-blue-100/45 uppercase">
+              {context === "planned" ? "Planned place" : "Discovery place"}
+            </span>
+          </AccordionTrigger>
+          <AccordionContent>
+            <div className="grid gap-3 text-sm text-blue-100/65 md:grid-cols-2">
+              <div className="rounded-xl border border-white/10 bg-white/5 p-3">
+                <p className="text-xs tracking-[0.18em] text-blue-100/45 uppercase">Map state</p>
+                <p className="mt-2 text-white">
+                  {poi.status === "planned" && poi.dayId
+                    ? `Assigned to ${dayLabel(tripDays.find((day) => day.id === poi.dayId) ?? tripDays[0])}`
+                    : "Not assigned yet"}
+                </p>
+                <p className="mt-2 text-xs text-blue-100/55">
+                  {mapVisibilityLabel ?? "Visibility follows the active day and bucket-list toggle."}
+                </p>
+              </div>
+              <div className="rounded-xl border border-white/10 bg-white/5 p-3">
+                <p className="text-xs tracking-[0.18em] text-blue-100/45 uppercase">Source</p>
+                <p className="mt-2 text-white">{poi.isCustom ? "Custom place" : "Suggested place"}</p>
+                <p className="mt-2 text-xs text-blue-100/55">
+                  Provider: {poi.sourceProvider} - rank #{poi.suggestionRank}
+                </p>
+              </div>
+            </div>
+          </AccordionContent>
+        </AccordionItem>
+      </Accordion>
 
       <div className="mt-3 flex flex-wrap items-center gap-2">
         {context === "suggested" ? (

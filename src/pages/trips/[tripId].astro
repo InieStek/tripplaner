@@ -4,7 +4,11 @@ import Topbar from "@/components/Topbar.astro";
 import TripPlanningShell from "@/components/trips/TripPlanningShell";
 import { createClient } from "@/lib/supabase";
 import { fetchSuggestedPoisForPlanning, toStoredCitySuggestion } from "@/lib/trip-planning-service";
-import { addMissingLandmarksToTripPois, shouldRepairTripLandmarks } from "@/lib/trip-landmark-repair";
+import {
+  addMissingLandmarksToTripPois,
+  normalizeSeedLandmarkPois,
+  shouldRepairTripLandmarks,
+} from "@/lib/trip-landmark-repair";
 import { formatTripDateRange, mapTripDay, mapTripDraft, mapTripPoi } from "@/lib/trips";
 
 const tripId = Astro.params.tripId;
@@ -100,15 +104,16 @@ if (!shouldRedirect && (tripError || !tripRow)) {
 const trip = tripRow ? mapTripDraft(tripRow) : null;
 const tripDays = tripRow ? (dayRows ?? []).map((row) => mapTripDay(row)) : [];
 const mappedPois = tripRow ? (poiRows ?? []).map((row) => mapTripPoi(row)) : [];
+const normalizedPois = tripRow ? normalizeSeedLandmarkPois(toStoredCitySuggestion(tripRow), mappedPois) : [];
 const pois = tripRow
-  ? addMissingLandmarksToTripPois(String(tripRow.id), toStoredCitySuggestion(tripRow), mappedPois)
+  ? addMissingLandmarksToTripPois(String(tripRow.id), toStoredCitySuggestion(tripRow), normalizedPois)
   : [];
 const pageError = Astro.url.searchParams.get("error");
 ---
 
 <Layout title={trip ? `${trip.cityName} trip` : "Trip not found"}>
   <div class="bg-cosmic min-h-screen text-white">
-    <div class="mx-auto flex max-w-6xl flex-col gap-8 px-4 py-6 sm:px-8">
+    <div class="mx-auto flex max-w-[1680px] flex-col gap-8 px-4 py-6 sm:px-8">
       <Topbar />
 
       {
