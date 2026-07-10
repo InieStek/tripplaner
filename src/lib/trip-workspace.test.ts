@@ -173,6 +173,42 @@ describe("buildTripPlanningSnapshot", () => {
     expect(snapshot.suggested.map((poi) => poi.name)).toEqual(["National September 11 Memorial", "Times Square"]);
     expect(snapshot.visibleMapPois.map((poi) => poi.name)).toEqual(["National September 11 Memorial", "Times Square"]);
   });
+
+  it("keeps a removed provider attraction in Discover but out of timeline and map views", () => {
+    const pois = [
+      createPoi({ id: "poi-1", status: "removed", dayId: null }),
+      createPoi({ id: "poi-2", status: "planned", dayId: "day-2", suggestionRank: 2 }),
+    ];
+
+    const workspace = buildTripWorkspaceSnapshot(tripDays, pois);
+    const focused = buildTripPlanningSnapshot(tripDays, pois, {
+      activeDay: "day-1",
+      showBucketListInAllDays: true,
+    });
+    const allDays = buildTripPlanningSnapshot(tripDays, pois, {
+      activeDay: null,
+      showBucketListInAllDays: true,
+    });
+
+    expect(workspace.suggested.map((poi) => poi.id)).toContain("poi-1");
+    expect(workspace.plannedByDay.flatMap((section) => section.pois).map((poi) => poi.id)).not.toContain("poi-1");
+    expect(focused.visibleMapPois.map((poi) => poi.id)).not.toContain("poi-1");
+    expect(allDays.visibleMapPois.map((poi) => poi.id)).not.toContain("poi-1");
+  });
+
+  it("preserves the focused day when its final planned attraction is removed", () => {
+    const current = [createPoi({ id: "poi-1", status: "planned", dayId: "day-1" })];
+    const removedPoi = createPoi({ id: "poi-1", status: "removed", dayId: null });
+    const nextPois = applyOptimisticTripPoiUpdate(current, removedPoi).pois;
+    const snapshot = buildTripPlanningSnapshot(tripDays, nextPois, {
+      activeDay: "day-1",
+      showBucketListInAllDays: false,
+    });
+
+    expect(snapshot.activeDay).toBe("day-1");
+    expect(snapshot.activeDaySection).toEqual({ day: tripDays[0], pois: [] });
+    expect(snapshot.visibleMapPois).toEqual([]);
+  });
 });
 
 describe("upsertTripPoi", () => {
@@ -233,5 +269,26 @@ describe("workspace mutation helpers", () => {
       expect.objectContaining({ id: "poi-1", status: "bucket_list", dayId: null }),
       expect.objectContaining({ id: "poi-2", status: "planned", dayId: "day-1" }),
     ]);
+  });
+
+  it("restores a failed removal to its original day and map without reverting another POI", () => {
+    const current = [
+      createPoi({ id: "poi-1", status: "removed", dayId: null }),
+      createPoi({ id: "poi-2", status: "planned", dayId: "day-2", suggestionRank: 2 }),
+    ];
+    const snapshot: TripPoiRollbackSnapshot = {
+      poiId: "poi-1",
+      previousPoi: createPoi({ id: "poi-1", status: "planned", dayId: "day-1" }),
+    };
+
+    const result = rollbackOptimisticTripPoiUpdate(current, snapshot, "Removal failed.");
+    const planning = buildTripPlanningSnapshot(tripDays, result.pois, {
+      activeDay: "day-1",
+      showBucketListInAllDays: false,
+    });
+
+    expect(planning.visibleMapPois.map((poi) => poi.id)).toEqual(["poi-1"]);
+    expect(result.pois).toContainEqual(expect.objectContaining({ id: "poi-2", dayId: "day-2" }));
+    expect(result.errorMessage).toBe("Removal failed.");
   });
 });

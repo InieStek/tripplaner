@@ -9,7 +9,8 @@ export interface GuestTripState {
   pois: TripPoiRecord[];
 }
 
-export type GuestPoiTarget = { kind: "bucket_list" } | { kind: "planned"; dayId: string };
+export type GuestPoiPlacementTarget = { kind: "bucket_list" } | { kind: "planned"; dayId: string };
+export type GuestPoiTarget = GuestPoiPlacementTarget | { kind: "removed" };
 
 const GUEST_DEMO_TRIP_ID = "guest-demo-nyc";
 
@@ -261,7 +262,7 @@ export function buildGuestDemoState(): GuestTripState {
 export function applyGuestPoiTarget(poi: TripPoiRecord, target: GuestPoiTarget): TripPoiRecord {
   return {
     ...poi,
-    status: target.kind === "planned" ? "planned" : "bucket_list",
+    status: target.kind,
     dayId: target.kind === "planned" ? target.dayId : null,
   };
 }
@@ -269,7 +270,7 @@ export function applyGuestPoiTarget(poi: TripPoiRecord, target: GuestPoiTarget):
 export function createGuestCustomPoi(
   tripId: string,
   place: PlaceSuggestion,
-  target: GuestPoiTarget,
+  target: GuestPoiPlacementTarget,
   suggestionRank: number,
 ): TripPoiRecord {
   return {

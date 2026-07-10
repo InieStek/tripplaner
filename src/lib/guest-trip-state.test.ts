@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { applyGuestPoiTarget, buildGuestDemoState, createGuestCustomPoi } from "./guest-trip-state";
+import { buildTripPlanningSnapshot } from "./trip-workspace";
 
 describe("guest trip state", () => {
   it("builds a usable local demo planner state", () => {
@@ -31,6 +32,33 @@ describe("guest trip state", () => {
     const movedToDay = applyGuestPoiTarget(suggestedPoi, { kind: "planned", dayId: firstDay.id });
     expect(movedToDay.status).toBe("planned");
     expect(movedToDay.dayId).toBe(firstDay.id);
+  });
+
+  it("removes a guest POI from its day and map while retaining the canonical row", () => {
+    const state = buildGuestDemoState();
+    const plannedPoi = state.pois.find((poi) => poi.status === "planned" && poi.dayId);
+
+    expect(plannedPoi).toBeTruthy();
+    if (!plannedPoi?.dayId) {
+      throw new Error("Demo state is missing a planned POI");
+    }
+
+    const removedPoi = applyGuestPoiTarget(plannedPoi, { kind: "removed" });
+    const nextPois = state.pois.map((poi) => (poi.id === removedPoi.id ? removedPoi : poi));
+    const snapshot = buildTripPlanningSnapshot(state.tripDays, nextPois, {
+      activeDay: plannedPoi.dayId,
+      showBucketListInAllDays: true,
+    });
+
+    expect(removedPoi).toMatchObject({
+      id: plannedPoi.id,
+      status: "removed",
+      dayId: null,
+    });
+    expect(nextPois).toContainEqual(removedPoi);
+    expect(snapshot.activeDay).toBe(plannedPoi.dayId);
+    expect(snapshot.activeDaySection?.pois.map((poi) => poi.id)).not.toContain(plannedPoi.id);
+    expect(snapshot.visibleMapPois.map((poi) => poi.id)).not.toContain(plannedPoi.id);
   });
 
   it("creates custom guest POIs with local user-created metadata", () => {

@@ -287,6 +287,33 @@ export default function TripPlanningShell({ trip, tripDays, pois: initialPois, g
     );
   }
 
+  function removePlannedPoi(poi: TripPoiRecord) {
+    if (isGuestMode) {
+      startTransition(() => {
+        setPois((current) => upsertTripPoi(current, applyGuestPoiTarget(poi, { kind: "removed" })));
+      });
+      setPickerState(null);
+      return;
+    }
+
+    void mutatePoi(
+      poi,
+      {
+        ...poi,
+        status: "removed",
+        dayId: null,
+      },
+      () =>
+        fetch(`/api/trips/${trip.id}/pois/${poi.id}/remove`, {
+          method: "POST",
+          headers: {
+            Accept: "application/json",
+          },
+        }),
+      { closePicker: true },
+    );
+  }
+
   async function createCustomPlace(input: {
     place: PlaceSuggestion;
     target: { kind: "bucket_list" } | { kind: "planned"; dayId: string };
@@ -465,6 +492,7 @@ export default function TripPlanningShell({ trip, tripDays, pois: initialPois, g
           setOpenDetailsByContext((current) => ({ ...current, [context]: nextValue }));
         }}
         onMoveToBucketList={moveToBucketList}
+        onRemovePlanned={removePlannedPoi}
         onTogglePicker={setPickerState}
         openDetailsValue={openDetailsByContext[context]}
         pickerState={pickerState}

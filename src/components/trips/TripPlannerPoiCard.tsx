@@ -7,6 +7,7 @@ import TripPlannerAssignPicker, {
   type TripPlannerPoiCardContext,
 } from "@/components/trips/TripPlannerAssignPicker";
 import TripPoiThumbnail from "@/components/trips/TripPoiThumbnail";
+import TripPoiRemoveDialog from "@/components/trips/TripPoiRemoveDialog";
 import { getTripPoiDisplayGroup, getTripPoiDisplayGroupLabel } from "@/components/trips/trip-poi-display";
 import type { TripDay, TripPoiRecord } from "@/types";
 
@@ -20,6 +21,7 @@ interface Props {
   onAssignToDay: (poi: TripPoiRecord, day: TripDay) => void;
   onDetailsValueChange?: (nextValue: string) => void;
   onMoveToBucketList: (poi: TripPoiRecord) => void;
+  onRemovePlanned?: (poi: TripPoiRecord) => void;
   onTogglePicker: (next: TripPlannerPickerState | null) => void;
   pickerState: TripPlannerPickerState | null;
   poi: TripPoiRecord;
@@ -69,6 +71,7 @@ export default function TripPlannerPoiCard({
   onAssignToDay,
   onDetailsValueChange,
   onMoveToBucketList,
+  onRemovePlanned,
   onTogglePicker,
   pickerState,
   poi,
@@ -194,18 +197,29 @@ export default function TripPlannerPoiCard({
         />
 
         {context === "planned" ? (
-          <Button
-            type="button"
-            size="sm"
-            variant="ghost"
-            disabled={isPending}
-            className="rounded-full border border-white/10 bg-white/5 px-3 text-blue-100/80 hover:bg-white/10 hover:text-white"
-            onClick={() => {
-              onMoveToBucketList(poi);
-            }}
-          >
-            Move back to bucket-list
-          </Button>
+          <>
+            <Button
+              type="button"
+              size="sm"
+              variant="ghost"
+              disabled={isPending}
+              className="rounded-full border border-white/10 bg-white/5 px-3 text-blue-100/80 hover:bg-white/10 hover:text-white"
+              onClick={() => {
+                onMoveToBucketList(poi);
+              }}
+            >
+              Move back to bucket-list
+            </Button>
+            {onRemovePlanned ? (
+              <TripPoiRemoveDialog
+                isPending={isPending}
+                poiName={poi.name}
+                onConfirm={() => {
+                  onRemovePlanned(poi);
+                }}
+              />
+            ) : null}
+          </>
         ) : null}
       </div>
 
