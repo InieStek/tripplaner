@@ -2,6 +2,52 @@ import type { PlaceSuggestion, TripDay, TripDraft, TripPoiRecord } from "@/types
 import { DEMO_CITY, buildTripDays, getDefaultDemoDates } from "./trips";
 
 export const GUEST_DEMO_STORAGE_KEY = "tripplanner:guest-demo-nyc";
+export const GUEST_TRIP_STATE_VERSION = 1 as const;
+export const GUEST_SAVE_INTENT_TTL_MS = 24 * 60 * 60 * 1000;
+export const MAX_GUEST_TRIP_POIS = 200;
+export const MAX_GUEST_TRIP_STORAGE_BYTES = 512 * 1024;
+
+export interface GuestSaveIntent {
+  startedAt: string;
+  expiresAt: string;
+}
+
+export interface GuestTripEnvelope {
+  version: typeof GUEST_TRIP_STATE_VERSION;
+  snapshotId: string;
+  updatedAt: string;
+  pois: TripPoiRecord[];
+  saveIntent: GuestSaveIntent | null;
+  savedTripId: string | null;
+}
+
+export interface GuestTripStorage {
+  getItem(key: string): string | null;
+  setItem(key: string, value: string): void;
+  removeItem(key: string): void;
+}
+
+interface GuestTripRuntimeOptions {
+  storage?: GuestTripStorage | null;
+  now?: Date;
+  createSnapshotId?: () => string;
+}
+
+export type GuestTripEnvelopeReadResult =
+  | {
+      ok: true;
+      envelope: GuestTripEnvelope;
+      source: "envelope" | "legacy";
+      intentExpired: boolean;
+    }
+  | {
+      ok: false;
+      reason: "missing" | "corrupt" | "unavailable";
+    };
+
+export type GuestTripEnvelopeWriteResult =
+  | { ok: true; envelope: GuestTripEnvelope }
+  | { ok: false; reason: "invalid" | "too_large" | "unavailable" };
 
 export interface GuestTripState {
   trip: TripDraft;
@@ -298,45 +344,298 @@ export function createGuestCustomPoi(
   };
 }
 
-export function readGuestTripPois(storageKey: string, fallbackPois: TripPoiRecord[]) {
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const GUEST_POI_STATUSES = new Set<TripPoiRecord["status"]>(["suggested", "bucket_list", "planned", "removed"]);
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function isBoundedString(value: unknown, maximumLength: number, allowEmpty = false): value is string {
+  return typeof value === "string" && value.length <= maximumLength && (allowEmpty || value.trim().length > 0);
+}
+
+function isIsoTimestamp(value: unknown): value is string {
+  return typeof value === "string" && Number.isFinite(Date.parse(value));
+}
+
+function isUuid(value: unknown): value is string {
+  return typeof value === "string" && UUID_PATTERN.test(value);
+}
+
+function isValidGuestPoi(value: unknown): value is TripPoiRecord {
+  if (!isRecord(value)) {
+    return false;
+  }
+
+  return (
+    isBoundedString(value.id, 200) &&
+    isBoundedString(value.tripId, 200) &&
+    isBoundedString(value.sourceId, 300) &&
+    isBoundedString(value.sourceType, 100) &&
+    value.sourceProvider === "openstreetmap" &&
+    isBoundedString(value.name, 300) &&
+    isBoundedString(value.category, 200) &&
+    (value.summary === null || isBoundedString(value.summary, 2_000, true)) &&
+    (value.dayId === null || isBoundedString(value.dayId, 200)) &&
+    typeof value.status === "string" &&
+    GUEST_POI_STATUSES.has(value.status as TripPoiRecord["status"]) &&
+    typeof value.lat === "number" &&
+    Number.isFinite(value.lat) &&
+    Math.abs(value.lat) <= 90 &&
+    typeof value.lon === "number" &&
+    Number.isFinite(value.lon) &&
+    Math.abs(value.lon) <= 180 &&
+    typeof value.suggestionRank === "number" &&
+    Number.isInteger(value.suggestionRank) &&
+    value.suggestionRank >= 0 &&
+    isRecord(value.rawPayload) &&
+    typeof value.isCustom === "boolean"
+  );
+}
+
+function isValidGuestPois(value: unknown): value is TripPoiRecord[] {
+  return (
+    Array.isArray(value) && value.length > 0 && value.length <= MAX_GUEST_TRIP_POIS && value.every(isValidGuestPoi)
+  );
+}
+
+function isValidSaveIntent(value: unknown): value is GuestSaveIntent {
+  if (!isRecord(value) || !isIsoTimestamp(value.startedAt) || !isIsoTimestamp(value.expiresAt)) {
+    return false;
+  }
+
+  const lifetime = Date.parse(value.expiresAt) - Date.parse(value.startedAt);
+  return lifetime > 0 && lifetime <= GUEST_SAVE_INTENT_TTL_MS;
+}
+
+export function isGuestTripEnvelope(value: unknown): value is GuestTripEnvelope {
+  return (
+    isRecord(value) &&
+    value.version === GUEST_TRIP_STATE_VERSION &&
+    isUuid(value.snapshotId) &&
+    isIsoTimestamp(value.updatedAt) &&
+    isValidGuestPois(value.pois) &&
+    (value.saveIntent === null || isValidSaveIntent(value.saveIntent)) &&
+    (value.savedTripId === null || value.savedTripId === undefined || isUuid(value.savedTripId))
+  );
+}
+
+function getStorage(storage: GuestTripStorage | null | undefined) {
+  if (storage !== undefined) {
+    return storage;
+  }
+
   if (typeof window === "undefined") {
-    return fallbackPois;
+    return null;
   }
 
   try {
-    const raw = window.localStorage.getItem(storageKey);
-    if (!raw) {
-      return fallbackPois;
-    }
-
-    const parsed = JSON.parse(raw) as unknown;
-    if (!Array.isArray(parsed)) {
-      return fallbackPois;
-    }
-
-    const pois = parsed.filter((entry): entry is TripPoiRecord => {
-      return (
-        typeof entry === "object" &&
-        entry !== null &&
-        typeof (entry as TripPoiRecord).id === "string" &&
-        typeof (entry as TripPoiRecord).tripId === "string" &&
-        typeof (entry as TripPoiRecord).name === "string" &&
-        typeof (entry as TripPoiRecord).status === "string" &&
-        typeof (entry as TripPoiRecord).lat === "number" &&
-        typeof (entry as TripPoiRecord).lon === "number"
-      );
-    });
-
-    return pois.length > 0 ? pois : fallbackPois;
+    return window.localStorage;
   } catch {
-    return fallbackPois;
+    return null;
   }
 }
 
-export function writeGuestTripPois(storageKey: string, pois: TripPoiRecord[]) {
-  if (typeof window === "undefined") {
-    return;
+function createRandomUuid() {
+  if (typeof globalThis.crypto.randomUUID === "function") {
+    return globalThis.crypto.randomUUID();
   }
 
-  window.localStorage.setItem(storageKey, JSON.stringify(pois));
+  throw new Error("Secure UUID generation is unavailable.");
+}
+
+function storageByteLength(value: string) {
+  return new TextEncoder().encode(value).byteLength;
+}
+
+function isoNow(now?: Date) {
+  const value = now ? new Date(now) : new Date();
+  if (!Number.isFinite(value.getTime())) {
+    throw new Error("A valid timestamp is required.");
+  }
+
+  return value.toISOString();
+}
+
+export function createGuestTripEnvelope(
+  pois: TripPoiRecord[],
+  options: Pick<GuestTripRuntimeOptions, "now" | "createSnapshotId"> = {},
+): GuestTripEnvelope {
+  if (!isValidGuestPois(pois)) {
+    throw new Error("Guest trip POIs are invalid or exceed the storage bounds.");
+  }
+
+  return {
+    version: GUEST_TRIP_STATE_VERSION,
+    snapshotId: (options.createSnapshotId ?? createRandomUuid)(),
+    updatedAt: isoNow(options.now),
+    pois,
+    saveIntent: null,
+    savedTripId: null,
+  };
+}
+
+export function updateGuestTripPois(envelope: GuestTripEnvelope, pois: TripPoiRecord[], now?: Date): GuestTripEnvelope {
+  return {
+    ...envelope,
+    updatedAt: isoNow(now),
+    pois,
+  };
+}
+
+export function expireGuestSaveIntent(envelope: GuestTripEnvelope, now = new Date()) {
+  if (!envelope.saveIntent || Date.parse(envelope.saveIntent.expiresAt) > now.getTime()) {
+    return envelope;
+  }
+
+  return clearGuestSaveIntent(envelope, now);
+}
+
+export function clearGuestSaveIntent(envelope: GuestTripEnvelope, now = new Date()): GuestTripEnvelope {
+  return {
+    ...envelope,
+    updatedAt: isoNow(now),
+    saveIntent: null,
+  };
+}
+
+export function markGuestTripSaved(envelope: GuestTripEnvelope, tripId: string, now = new Date()): GuestTripEnvelope {
+  if (!isUuid(tripId)) {
+    throw new Error("A persisted trip UUID is required.");
+  }
+
+  return {
+    ...envelope,
+    updatedAt: isoNow(now),
+    saveIntent: null,
+    savedTripId: tripId,
+  };
+}
+
+export function resetGuestTripEnvelope(
+  pois: TripPoiRecord[],
+  options: Pick<GuestTripRuntimeOptions, "now" | "createSnapshotId"> = {},
+) {
+  return createGuestTripEnvelope(pois, options);
+}
+
+export function readGuestTripEnvelope(
+  storageKey: string,
+  options: GuestTripRuntimeOptions = {},
+): GuestTripEnvelopeReadResult {
+  const storage = getStorage(options.storage);
+  if (!storage) {
+    return { ok: false, reason: "unavailable" };
+  }
+
+  let raw: string | null;
+  try {
+    raw = storage.getItem(storageKey);
+  } catch {
+    return { ok: false, reason: "unavailable" };
+  }
+
+  if (raw === null) {
+    return { ok: false, reason: "missing" };
+  }
+
+  if (storageByteLength(raw) > MAX_GUEST_TRIP_STORAGE_BYTES) {
+    return { ok: false, reason: "corrupt" };
+  }
+
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw) as unknown;
+  } catch {
+    return { ok: false, reason: "corrupt" };
+  }
+
+  if (isValidGuestPois(parsed)) {
+    try {
+      return {
+        ok: true,
+        envelope: createGuestTripEnvelope(parsed, options),
+        source: "legacy",
+        intentExpired: false,
+      };
+    } catch {
+      return { ok: false, reason: "unavailable" };
+    }
+  }
+
+  if (!isGuestTripEnvelope(parsed)) {
+    return { ok: false, reason: "corrupt" };
+  }
+
+  const normalizedEnvelope: GuestTripEnvelope = {
+    ...parsed,
+    savedTripId: parsed.savedTripId ?? null,
+  };
+  const envelope = expireGuestSaveIntent(normalizedEnvelope, options.now);
+  return {
+    ok: true,
+    envelope,
+    source: "envelope",
+    intentExpired: envelope !== normalizedEnvelope,
+  };
+}
+
+export function writeGuestTripEnvelope(
+  storageKey: string,
+  envelope: GuestTripEnvelope,
+  options: Pick<GuestTripRuntimeOptions, "storage"> = {},
+): GuestTripEnvelopeWriteResult {
+  if (!isGuestTripEnvelope(envelope)) {
+    return { ok: false, reason: "invalid" };
+  }
+
+  const serialized = JSON.stringify(envelope);
+  if (storageByteLength(serialized) > MAX_GUEST_TRIP_STORAGE_BYTES) {
+    return { ok: false, reason: "too_large" };
+  }
+
+  const storage = getStorage(options.storage);
+  if (!storage) {
+    return { ok: false, reason: "unavailable" };
+  }
+
+  try {
+    storage.setItem(storageKey, serialized);
+    return { ok: true, envelope };
+  } catch {
+    return { ok: false, reason: "unavailable" };
+  }
+}
+
+export function startGuestSaveIntent(
+  storageKey: string,
+  envelope: GuestTripEnvelope,
+  options: Pick<GuestTripRuntimeOptions, "storage" | "now"> = {},
+): GuestTripEnvelopeWriteResult {
+  const now = options.now ? new Date(options.now) : new Date();
+  const nextEnvelope: GuestTripEnvelope = {
+    ...envelope,
+    updatedAt: isoNow(now),
+    saveIntent: {
+      startedAt: isoNow(now),
+      expiresAt: new Date(now.getTime() + GUEST_SAVE_INTENT_TTL_MS).toISOString(),
+    },
+  };
+
+  return writeGuestTripEnvelope(storageKey, nextEnvelope, options);
+}
+
+export function clearGuestTripEnvelope(storageKey: string, options: Pick<GuestTripRuntimeOptions, "storage"> = {}) {
+  const storage = getStorage(options.storage);
+  if (!storage) {
+    return false;
+  }
+
+  try {
+    storage.removeItem(storageKey);
+    return true;
+  } catch {
+    return false;
+  }
 }

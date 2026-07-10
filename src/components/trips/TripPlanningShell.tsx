@@ -16,9 +16,15 @@ import {
 } from "@/lib/trip-workspace";
 import {
   applyGuestPoiTarget,
+  createGuestTripEnvelope,
   createGuestCustomPoi,
-  readGuestTripPois,
-  writeGuestTripPois,
+  expireGuestSaveIntent,
+  markGuestTripSaved,
+  readGuestTripEnvelope,
+  startGuestSaveIntent,
+  updateGuestTripPois,
+  writeGuestTripEnvelope,
+  type GuestTripEnvelope,
 } from "@/lib/guest-trip-state";
 import type { TripMapViewport } from "@/lib/trip-map";
 import type { TripDay, TripDraft, TripPoiRecord } from "@/types";
@@ -33,6 +39,8 @@ interface Props {
     enabled: boolean;
     nextPath: string;
     storageKey: string;
+    authenticated: boolean;
+    savePending: boolean;
   };
 }
 
@@ -55,6 +63,18 @@ type PoiCardContext = "suggested" | "bucket" | "planned";
 type PoiGroupFilter = TripPoiDisplayGroup | "all";
 
 const MAX_DISPLAYED_PARKS = 3;
+const GUEST_STORAGE_ERROR =
+  "We could not safely store your demo edits in this browser. Check browser storage settings and try again.";
+const GUEST_SNAPSHOT_MISSING_ERROR =
+  "We could not find the original demo edits in this browser. No default trip was saved.";
+
+interface GuestInitialization {
+  envelope: GuestTripEnvelope | null;
+  pois: TripPoiRecord[];
+  storageError: string | null;
+}
+
+type GuestSaveState = "idle" | "pending" | "error" | "saved";
 
 function limitDisplayedParks(pois: TripPoiRecord[]) {
   let parkCount = 0;
@@ -99,16 +119,57 @@ function isMaterializedPoi(poi: TripPoiRecord) {
 }
 
 export default function TripPlanningShell({ trip, tripDays, pois: initialPois, guestMode }: Props) {
-  const [pois, setPois] = useState(() => {
-    if (guestMode?.enabled && guestMode.storageKey && typeof window !== "undefined") {
-      return readGuestTripPois(guestMode.storageKey, initialPois);
+  const [guestInitialization] = useState<GuestInitialization | null>(() => {
+    if (!guestMode?.enabled || !guestMode.storageKey || typeof window === "undefined") {
+      return null;
     }
 
-    return initialPois;
+    const result = readGuestTripEnvelope(guestMode.storageKey);
+    if (result.ok) {
+      return {
+        envelope: result.envelope,
+        pois: result.envelope.pois,
+        storageError: null,
+      };
+    }
+
+    if (result.reason === "missing" && guestMode.savePending) {
+      return {
+        envelope: null,
+        pois: initialPois,
+        storageError: GUEST_SNAPSHOT_MISSING_ERROR,
+      };
+    }
+
+    if (result.reason === "missing") {
+      try {
+        return {
+          envelope: createGuestTripEnvelope(initialPois),
+          pois: initialPois,
+          storageError: null,
+        };
+      } catch {
+        return {
+          envelope: null,
+          pois: initialPois,
+          storageError: GUEST_STORAGE_ERROR,
+        };
+      }
+    }
+
+    return {
+      envelope: null,
+      pois: initialPois,
+      storageError: GUEST_STORAGE_ERROR,
+    };
   });
+  const [pois, setPois] = useState(() => guestInitialization?.pois ?? initialPois);
   const [activeDay, setActiveDay] = useState<TripPlanningActiveDay>(null);
   const [mobileView, setMobileView] = useState<MobilePlannerView>("plan");
   const [isGuestSaveDialogOpen, setIsGuestSaveDialogOpen] = useState(false);
+  const [guestStorageError, setGuestStorageError] = useState<string | null>(guestInitialization?.storageError ?? null);
+  const [guestSaveState, setGuestSaveState] = useState<GuestSaveState>("idle");
+  const [guestSaveError, setGuestSaveError] = useState<string | null>(null);
   const isCompactLayout = useCompactLayout();
   const isGuestMode = guestMode?.enabled ?? false;
   const [showBucketListInAllDays, setShowBucketListInAllDays] = useState(false);
@@ -129,6 +190,7 @@ export default function TripPlanningShell({ trip, tripDays, pois: initialPois, g
   const [bucketGroupFilter, setBucketGroupFilter] = useState<PoiGroupFilter>("all");
   const [suggestedGroupFilter, setSuggestedGroupFilter] = useState<PoiGroupFilter>("all");
   const activePickerRef = useRef<HTMLElement | null>(null);
+  const guestEnvelopeRef = useRef<GuestTripEnvelope | null>(guestInitialization?.envelope ?? null);
   const deferredPois = useDeferredValue(pois);
   const isUiRefreshing = deferredPois !== pois;
 
@@ -147,12 +209,89 @@ export default function TripPlanningShell({ trip, tripDays, pois: initialPois, g
   );
 
   useEffect(() => {
-    if (!isGuestMode || !guestMode?.storageKey) {
+    if (!isGuestMode || !guestMode?.storageKey || !guestEnvelopeRef.current) {
       return;
     }
 
-    writeGuestTripPois(guestMode.storageKey, pois);
+    const nextEnvelope = updateGuestTripPois(guestEnvelopeRef.current, pois);
+    guestEnvelopeRef.current = nextEnvelope;
+    const result = writeGuestTripEnvelope(guestMode.storageKey, nextEnvelope);
+    setGuestStorageError(result.ok ? null : GUEST_STORAGE_ERROR);
   }, [guestMode?.storageKey, isGuestMode, pois]);
+
+  function startGuestAuthentication() {
+    if (!guestMode?.storageKey || !guestEnvelopeRef.current) {
+      return { ok: false as const, error: guestStorageError ?? GUEST_STORAGE_ERROR };
+    }
+
+    const result = startGuestSaveIntent(guestMode.storageKey, guestEnvelopeRef.current);
+    if (!result.ok) {
+      setGuestStorageError(GUEST_STORAGE_ERROR);
+      return { ok: false as const, error: GUEST_STORAGE_ERROR };
+    }
+
+    guestEnvelopeRef.current = result.envelope;
+    setGuestStorageError(null);
+    return { ok: true as const };
+  }
+
+  async function saveAuthenticatedGuestTrip() {
+    if (!guestMode?.authenticated || guestSaveState === "pending") {
+      return;
+    }
+
+    let envelope = guestEnvelopeRef.current;
+    if (!envelope) {
+      setGuestSaveState("error");
+      setGuestSaveError(guestStorageError ?? GUEST_SNAPSHOT_MISSING_ERROR);
+      return;
+    }
+
+    setGuestSaveError(null);
+    const refreshedEnvelope = expireGuestSaveIntent(envelope);
+    if (!refreshedEnvelope.saveIntent) {
+      const intentResult = startGuestSaveIntent(guestMode.storageKey, refreshedEnvelope);
+      if (!intentResult.ok) {
+        setGuestSaveState("error");
+        setGuestSaveError(GUEST_STORAGE_ERROR);
+        return;
+      }
+
+      envelope = intentResult.envelope;
+      guestEnvelopeRef.current = envelope;
+    }
+
+    setGuestSaveState("pending");
+
+    try {
+      const response = await fetch("/api/trips/import-demo", {
+        method: "POST",
+        headers: {
+          Accept: "application/json",
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(envelope),
+      });
+      const payload = (await response.json().catch(() => ({}))) as { error?: string; tripId?: string };
+
+      if (!response.ok || typeof payload.tripId !== "string") {
+        throw new Error(payload.error ?? "We could not save this trip right now.");
+      }
+
+      const savedEnvelope = markGuestTripSaved(envelope, payload.tripId);
+      const savedResult = writeGuestTripEnvelope(guestMode.storageKey, savedEnvelope);
+      if (!savedResult.ok) {
+        throw new Error("The trip was saved, but local recovery state could not be updated. Retry to continue.");
+      }
+
+      guestEnvelopeRef.current = savedResult.envelope;
+      setGuestSaveState("saved");
+      window.location.assign(`/trips/${payload.tripId}`);
+    } catch (error) {
+      setGuestSaveState("error");
+      setGuestSaveError(error instanceof Error ? error.message : "We could not save this trip right now.");
+    }
+  }
 
   useEffect(() => {
     if (!pickerState) {
@@ -521,11 +660,12 @@ export default function TripPlanningShell({ trip, tripDays, pois: initialPois, g
   return (
     <section className="space-y-4 pb-28 xl:pb-0">
       <MobilePlannerNav activeView={mobileView} onViewChange={setMobileView} />
-      {guestMode ? (
+      {guestMode && !guestMode.authenticated ? (
         <GuestSaveDialog
           nextPath={guestMode.nextPath}
           open={isGuestSaveDialogOpen}
           onOpenChange={setIsGuestSaveDialogOpen}
+          onStartAuthentication={startGuestAuthentication}
         />
       ) : null}
 
@@ -548,11 +688,16 @@ export default function TripPlanningShell({ trip, tripDays, pois: initialPois, g
                   type="button"
                   size="sm"
                   className="rounded-full bg-cyan-300 px-4 text-slate-950 hover:bg-cyan-200"
+                  disabled={guestMode.authenticated && guestSaveState === "pending"}
                   onClick={() => {
-                    setIsGuestSaveDialogOpen(true);
+                    if (guestMode.authenticated) {
+                      void saveAuthenticatedGuestTrip();
+                    } else {
+                      setIsGuestSaveDialogOpen(true);
+                    }
                   }}
                 >
-                  Save this trip
+                  {guestSaveState === "pending" ? "Saving..." : "Save this trip"}
                 </Button>
               </>
             ) : null}
@@ -567,6 +712,28 @@ export default function TripPlanningShell({ trip, tripDays, pois: initialPois, g
             </span>
           </div>
         </div>
+
+        {guestMode?.authenticated && guestMode.savePending && !guestSaveError ? (
+          <p className="mt-4 rounded-2xl border border-cyan-300/20 bg-cyan-300/10 p-4 text-sm text-cyan-50">
+            Authentication complete. Review your demo edits and click Save again to persist this trip.
+          </p>
+        ) : null}
+        {guestSaveError || guestStorageError ? (
+          <p role="alert" className="mt-4 rounded-2xl border border-red-300/25 bg-red-400/10 p-4 text-sm text-red-100">
+            {guestSaveError ?? guestStorageError}
+            {guestMode?.authenticated && guestSaveState === "error" ? (
+              <button
+                type="button"
+                className="ml-2 font-semibold underline underline-offset-4"
+                onClick={() => {
+                  void saveAuthenticatedGuestTrip();
+                }}
+              >
+                Retry
+              </button>
+            ) : null}
+          </p>
+        ) : null}
 
         <div className="mt-6 grid min-w-0 gap-4 xl:grid-cols-[minmax(0,0.72fr)_minmax(320px,0.7fr)_minmax(420px,1.18fr)] xl:items-start">
           <div className={mobileView === "plan" ? "min-w-0" : "hidden xl:block"}>

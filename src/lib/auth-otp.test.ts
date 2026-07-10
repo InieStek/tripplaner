@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { isOtpDisabledAuthError, isOtpDisabledAuthMessage, normalizeEmailOtpType } from "./auth-otp";
+import {
+  isOtpDisabledAuthError,
+  isOtpDisabledAuthMessage,
+  isOtpRateLimitedAuthMessage,
+  normalizeEmailOtpType,
+} from "./auth-otp";
 
 describe("normalizeEmailOtpType", () => {
   it("keeps supported email auth types", () => {
@@ -19,5 +24,12 @@ describe("normalizeEmailOtpType", () => {
     expect(isOtpDisabledAuthError({ status: 422, message: "unsupported" })).toBe(true);
     expect(isOtpDisabledAuthError({ status: 400, message: "otpotp disabled" })).toBe(true);
     expect(isOtpDisabledAuthError({ status: 400, message: "plain auth error" })).toBe(false);
+  });
+
+  it("detects email rate limits and enables the password fallback", () => {
+    expect(isOtpRateLimitedAuthMessage("Email rate limit exceeded")).toBe(true);
+    expect(isOtpRateLimitedAuthMessage("Too many requests")).toBe(true);
+    expect(isOtpDisabledAuthError({ status: 429, message: "email rate limit exceeded" })).toBe(true);
+    expect(isOtpRateLimitedAuthMessage("Invalid email")).toBe(false);
   });
 });

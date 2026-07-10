@@ -7,7 +7,7 @@ import { PasswordToggle } from "@/components/auth/PasswordToggle";
 import { SubmitButton } from "@/components/auth/SubmitButton";
 import { ServerError } from "@/components/auth/ServerError";
 import { Button } from "@/components/ui/button";
-import { isOtpDisabledAuthMessage } from "@/lib/auth-otp";
+import { isOtpDisabledAuthMessage, isOtpRateLimitedAuthMessage } from "@/lib/auth-otp";
 
 interface Props {
   serverError?: string | null;
@@ -17,6 +17,8 @@ interface Props {
 type AuthMode = "otp" | "password";
 
 const OTP_DISABLED_MESSAGE = "One-time code sign-in is currently disabled. Use password sign-in instead.";
+const OTP_RATE_LIMITED_MESSAGE =
+  "Email sign-in is temporarily rate-limited. Use password sign-in instead or try again later.";
 
 export default function SignInForm({ serverError, nextPath }: Props) {
   const [authMode, setAuthMode] = useState<AuthMode>(isOtpDisabledAuthMessage(serverError) ? "password" : "otp");
@@ -79,7 +81,7 @@ export default function SignInForm({ serverError, nextPath }: Props) {
       if (!response.ok) {
         if (payload.fallbackToPassword) {
           setAuthMode("password");
-          toast.error(OTP_DISABLED_MESSAGE);
+          toast.error(isOtpRateLimitedAuthMessage(payload.error) ? OTP_RATE_LIMITED_MESSAGE : OTP_DISABLED_MESSAGE);
         }
 
         setClientError(payload.error ?? "We could not sign you in right now.");

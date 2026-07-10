@@ -12,6 +12,15 @@ export function isOtpDisabledAuthMessage(input: string | null | undefined) {
   return typeof input === "string" && input.toLowerCase().includes("otpotp");
 }
 
+export function isOtpRateLimitedAuthMessage(input: string | null | undefined) {
+  if (typeof input !== "string") {
+    return false;
+  }
+
+  const normalized = input.toLowerCase();
+  return normalized.includes("rate limit") || normalized.includes("too many") || normalized.includes("429");
+}
+
 export function isOtpDisabledAuthError(error: unknown) {
   if (!error || typeof error !== "object") {
     return false;
@@ -20,6 +29,8 @@ export function isOtpDisabledAuthError(error: unknown) {
   const maybeError = error as { status?: unknown; message?: unknown };
   return (
     maybeError.status === 422 ||
+    maybeError.status === 429 ||
+    isOtpRateLimitedAuthMessage(typeof maybeError.message === "string" ? maybeError.message : null) ||
     isOtpDisabledAuthMessage(typeof maybeError.message === "string" ? maybeError.message : null)
   );
 }

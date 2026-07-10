@@ -105,3 +105,40 @@ describe("TripPlanningShell source contracts", () => {
     expect(guestSource).toContain('GuestPoiPlacementTarget | { kind: "removed" }');
   });
 });
+
+describe("TripPlanningShell guest save contracts", () => {
+  it("persists a versioned envelope instead of silently falling back to POI arrays", () => {
+    const shellSource = readFileSync(resolve("src/components/trips/TripPlanningShell.tsx"), "utf8");
+
+    expect(shellSource).toContain("readGuestTripEnvelope");
+    expect(shellSource).toContain("createGuestTripEnvelope");
+    expect(shellSource).toContain("updateGuestTripPois");
+    expect(shellSource).toContain("writeGuestTripEnvelope");
+    expect(shellSource).toContain("guestEnvelopeRef");
+    expect(shellSource).not.toContain("readGuestTripPois");
+    expect(shellSource).not.toContain("writeGuestTripPois");
+  });
+
+  it("requires synchronous intent persistence before auth navigation", () => {
+    const shellSource = readFileSync(resolve("src/components/trips/TripPlanningShell.tsx"), "utf8");
+    const dialogSource = readFileSync(resolve("src/components/trips/GuestSaveDialog.tsx"), "utf8");
+
+    expect(shellSource).toContain("startGuestSaveIntent");
+    expect(shellSource).toContain("onStartAuthentication={startGuestAuthentication}");
+    expect(dialogSource).toContain("const result = onStartAuthentication();");
+    expect(dialogSource).toContain("event.preventDefault();");
+    expect(dialogSource).toContain('role="alert"');
+  });
+
+  it("requires a deliberate authenticated save and keeps retryable failure state", () => {
+    const shellSource = readFileSync(resolve("src/components/trips/TripPlanningShell.tsx"), "utf8");
+
+    expect(shellSource).toContain('guestMode.authenticated && guestSaveState === "pending"');
+    expect(shellSource).toContain("guestMode?.authenticated && guestMode.savePending");
+    expect(shellSource).toContain("GUEST_SNAPSHOT_MISSING_ERROR");
+    expect(shellSource).toContain("markGuestTripSaved(envelope, payload.tripId)");
+    expect(shellSource).toContain('setGuestSaveState("error")');
+    expect(shellSource).toContain("Retry");
+    expect(shellSource).toContain("Authentication complete. Review your demo edits and click Save again");
+  });
+});
