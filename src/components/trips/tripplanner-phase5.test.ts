@@ -9,19 +9,25 @@ describe("TripPlanner phase 5 source contracts", () => {
     const newTripPageSource = readFileSync(resolve("src/pages/trips/new.astro"), "utf8");
 
     expect(shellSource).toContain("guestMode?: {");
-    expect(shellSource).toContain("readGuestTripPois");
-    expect(shellSource).toContain("writeGuestTripPois");
+    expect(shellSource).toContain("readGuestTripEnvelope");
+    expect(shellSource).toContain("writeGuestTripEnvelope");
+    expect(shellSource).toContain("startGuestSaveIntent");
     expect(shellSource).toContain("applyGuestPoiTarget");
     expect(shellSource).toContain("createGuestCustomPoi");
     expect(shellSource).toContain("setIsGuestSaveDialogOpen(true);");
     expect(shellSource).toContain("Save this trip");
+    expect(shellSource).toContain("saveAuthenticatedGuestTrip");
+    expect(shellSource).toContain('fetch("/api/trips/import-demo"');
+    expect(shellSource).toContain("markGuestTripSaved");
+    expect(shellSource).toContain("window.location.assign(`/trips/${payload.tripId}`)");
     expect(guestDialogSource).toContain('withNext("/auth/signin", nextPath)');
     expect(guestDialogSource).toContain('withNext("/auth/signup", nextPath)');
     expect(newTripPageSource).toContain("buildGuestDemoState()");
     expect(newTripPageSource).toContain("GUEST_DEMO_STORAGE_KEY");
-    expect(newTripPageSource).toContain(
-      "guestMode={{ enabled: true, nextPath: demoNextPath, storageKey: GUEST_DEMO_STORAGE_KEY }}",
-    );
+    expect(newTripPageSource).toContain('const demoSaveNextPath = "/trips/new?mode=demo&save=pending";');
+    expect(newTripPageSource).toContain("nextPath: demoSaveNextPath");
+    expect(newTripPageSource).toContain("authenticated: isAuthenticated");
+    expect(newTripPageSource).toContain("savePending");
   });
 
   it("mounts a global client toast provider for auth feedback", () => {

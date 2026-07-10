@@ -93,7 +93,7 @@ function isValidCoordinate(lat: number, lon: number) {
   return Number.isFinite(lat) && Number.isFinite(lon) && Math.abs(lat) <= 90 && Math.abs(lon) <= 180;
 }
 
-function buildCustomSourceId(tripId: string, place: PlaceSuggestion) {
+export function buildCustomSourceId(tripId: string, place: PlaceSuggestion) {
   const roundedLat = Math.round(place.lat * 100_000);
   const roundedLon = Math.round(place.lon * 100_000);
   return `custom:${tripId}:${place.sourceType}:${place.sourceId}:${roundedLat}:${roundedLon}`;

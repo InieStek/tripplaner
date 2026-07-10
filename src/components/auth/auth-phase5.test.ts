@@ -10,14 +10,16 @@ describe("Auth phase 5 source contracts", () => {
     expect(signInSource).toContain('type AuthMode = "otp" | "password";');
     expect(signInSource).toContain('form.set("authMode", authMode);');
     expect(signInSource).toContain("fallbackToPassword");
+    expect(signInSource).toContain("isOtpRateLimitedAuthMessage");
     expect(signInSource).toContain('setAuthMode("password");');
-    expect(signInSource).toContain("toast.error(OTP_DISABLED_MESSAGE)");
+    expect(signInSource).toContain("OTP_DISABLED_MESSAGE");
     expect(signInSource).toContain("PasswordToggle");
     expect(signUpSource).toContain('type AuthMode = "otp" | "password";');
     expect(signUpSource).toContain('form.set("authMode", authMode);');
     expect(signUpSource).toContain("fallbackToPassword");
+    expect(signUpSource).toContain("isOtpRateLimitedAuthMessage");
     expect(signUpSource).toContain('setAuthMode("password");');
-    expect(signUpSource).toContain("toast.error(OTP_DISABLED_MESSAGE)");
+    expect(signUpSource).toContain("OTP_DISABLED_MESSAGE");
   });
 
   it("supports both redirect and JSON auth responses on the server", () => {

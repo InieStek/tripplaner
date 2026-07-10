@@ -12,4 +12,13 @@ describe("trip page shell composition", () => {
     expect(pageSource.match(/<TripPlanningShell client:load/g)).toHaveLength(1);
     expect(pageSource).not.toContain("pois.length > 0 ? <TripPlanningShell");
   });
+
+  it("keeps the persisted trip page separate from guest import routing", () => {
+    const pageSource = readFileSync(resolve("src/pages/trips/[tripId].astro"), "utf8");
+
+    expect(pageSource).toContain("trip={trip}");
+    expect(pageSource).toContain("tripDays={tripDays}");
+    expect(pageSource).toContain("pois={pois}");
+    expect(pageSource).not.toContain("import-demo");
+  });
 });

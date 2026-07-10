@@ -1,14 +1,32 @@
 ---
 import Layout from "@/layouts/Layout.astro";
+import { createClient } from "@/lib/supabase";
+import { formatTripDateRange } from "@/lib/trips";
 
 const { user } = Astro.locals;
+const supabase = createClient(Astro.request.headers, Astro.cookies);
+const { data: trips, error: tripsError } = supabase
+  ? await supabase
+      .from("trips")
+      .select("id, city_display_name, start_date, end_date, created_at")
+      .eq("user_id", user?.id ?? "")
+      .order("created_at", { ascending: false })
+  : { data: null, error: new Error("Supabase is not configured") };
+
+interface DashboardTrip {
+  id: string;
+  city_display_name: string;
+  start_date: string;
+  end_date: string;
+  created_at: string;
+}
+
+const dashboardTrips = (trips ?? []) as DashboardTrip[];
 ---
 
 <Layout title="Dashboard">
-  <div class="bg-cosmic flex min-h-screen items-center justify-center p-4">
-    <div
-      class="w-full max-w-xl rounded-[28px] border border-white/10 bg-[linear-gradient(180deg,rgba(255,255,255,0.08),rgba(15,23,42,0.42))] p-6 text-center text-white shadow-[0_24px_70px_-40px_rgba(34,211,238,0.55)] backdrop-blur-xl sm:p-8"
-    >
+  <div class="bg-cosmic min-h-screen p-4 text-white sm:p-8">
+    <div class="mx-auto w-full max-w-5xl">
       <p class="text-sm font-medium tracking-[0.22em] text-cyan-300 uppercase">Saved trips</p>
       <h1 class="mt-3 bg-gradient-to-r from-blue-200 to-purple-200 bg-clip-text text-3xl font-bold text-transparent">
         Your planning workspace
@@ -17,8 +35,40 @@ const { user } = Astro.locals;
         Welcome, <span class="font-semibold text-white">{user?.email}</span>
       </p>
       <p class="mt-2 text-sm text-blue-100/55">
-        Demo access is public. This page is where signed-in trips and saved edits live.
+        Demo access is public. Your saved trips are private to this account and listed newest first.
       </p>
+      {
+        tripsError ? (
+          <p role="alert" class="mt-6 rounded-2xl border border-red-300/25 bg-red-400/10 p-4 text-sm text-red-100">
+            We could not load your saved trips right now. Please try again later.
+          </p>
+        ) : dashboardTrips.length > 0 ? (
+          <div class="mt-8 grid gap-4 md:grid-cols-2">
+            {dashboardTrips.map((trip) => (
+              <a
+                href={`/trips/${trip.id}`}
+                class="rounded-2xl border border-white/10 bg-white/5 p-5 text-left transition hover:-translate-y-0.5 hover:border-cyan-300/35 hover:bg-white/10"
+              >
+                <p class="text-xs tracking-[0.18em] text-cyan-300 uppercase">Saved trip</p>
+                <h2 class="mt-2 text-xl font-semibold text-white">{trip.city_display_name}</h2>
+                <p class="mt-2 text-sm text-blue-100/65">{formatTripDateRange(trip.start_date, trip.end_date)}</p>
+                <span class="mt-5 inline-flex text-sm font-medium text-cyan-200">Open workspace</span>
+              </a>
+            ))}
+          </div>
+        ) : (
+          <div class="mt-8 rounded-2xl border border-dashed border-white/15 bg-white/5 p-8 text-center">
+            <p class="text-lg font-semibold text-white">No saved trips yet</p>
+            <p class="mt-2 text-sm text-blue-100/65">Explore the demo or plan a trip to start your workspace.</p>
+            <a
+              href="/trips/new?mode=demo"
+              class="mt-5 inline-flex min-h-11 items-center justify-center rounded-full bg-cyan-300 px-5 py-2 text-sm font-medium text-slate-950 hover:bg-cyan-200"
+            >
+              Explore demo
+            </a>
+          </div>
+        )
+      }
       <form method="POST" action="/api/auth/signout" class="mt-6">
         <button
           type="submit"

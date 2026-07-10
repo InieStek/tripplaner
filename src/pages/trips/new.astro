@@ -8,8 +8,11 @@ import { withNext } from "@/lib/auth-redirect";
 
 const isDemo = Astro.url.searchParams.get("mode") === "demo";
 const error = Astro.url.searchParams.get("error");
+const isAuthenticated = Boolean(Astro.locals.user);
+const savePending = Astro.url.searchParams.get("save") === "pending";
 const demoState = buildGuestDemoState();
 const demoNextPath = "/trips/new?mode=demo";
+const demoSaveNextPath = "/trips/new?mode=demo&save=pending";
 ---
 
 <Layout title="Start a trip">
@@ -106,7 +109,13 @@ const demoNextPath = "/trips/new?mode=demo";
               trip={demoState.trip}
               tripDays={demoState.tripDays}
               pois={demoState.pois}
-              guestMode={{ enabled: true, nextPath: demoNextPath, storageKey: GUEST_DEMO_STORAGE_KEY }}
+              guestMode={{
+                enabled: true,
+                nextPath: demoSaveNextPath,
+                storageKey: GUEST_DEMO_STORAGE_KEY,
+                authenticated: isAuthenticated,
+                savePending,
+              }}
             />
           </section>
         ) : (

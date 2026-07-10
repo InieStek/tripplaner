@@ -1,4 +1,5 @@
 import { LockKeyhole, Sparkles } from "lucide-react";
+import { useState, type MouseEvent } from "react";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -14,9 +15,23 @@ interface Props {
   nextPath: string;
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  onStartAuthentication: () => { ok: true } | { ok: false; error: string };
 }
 
-export default function GuestSaveDialog({ nextPath, open, onOpenChange }: Props) {
+export default function GuestSaveDialog({ nextPath, open, onOpenChange, onStartAuthentication }: Props) {
+  const [saveError, setSaveError] = useState<string | null>(null);
+
+  function handleAuthenticationClick(event: MouseEvent<HTMLAnchorElement>) {
+    const result = onStartAuthentication();
+    if (!result.ok) {
+      event.preventDefault();
+      setSaveError(result.error);
+      return;
+    }
+
+    setSaveError(null);
+  }
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent>
@@ -42,16 +57,26 @@ export default function GuestSaveDialog({ nextPath, open, onOpenChange }: Props)
           </div>
         </div>
 
+        {saveError ? (
+          <p role="alert" className="rounded-2xl border border-red-300/25 bg-red-400/10 p-4 text-sm text-red-100">
+            {saveError}
+          </p>
+        ) : null}
+
         <DialogFooter className="sm:grid sm:grid-cols-2">
           <Button asChild className="rounded-2xl">
-            <a href={withNext("/auth/signin", nextPath)}>Sign in to save</a>
+            <a href={withNext("/auth/signin", nextPath)} onClick={handleAuthenticationClick}>
+              Sign in to save
+            </a>
           </Button>
           <Button
             asChild
             variant="outline"
             className="rounded-2xl border-white/15 bg-white/5 text-white hover:bg-white/10 hover:text-white"
           >
-            <a href={withNext("/auth/signup", nextPath)}>Create account</a>
+            <a href={withNext("/auth/signup", nextPath)} onClick={handleAuthenticationClick}>
+              Create account
+            </a>
           </Button>
         </DialogFooter>
       </DialogContent>
