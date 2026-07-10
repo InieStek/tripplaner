@@ -25,11 +25,12 @@ export interface CreateCustomTripPoiRequest {
 
 export type CreateCustomTripPoiResult =
   | { ok: true; poi: TripPoiRecord }
-  | { ok: false; status: 400 | 401 | 404 | 500; message: string };
+  | { ok: false; status: 400 | 401 | 404 | 409 | 500; message: string };
 
 export interface TripCustomPoiStore {
   getOwnedTrip(tripId: string, userId: string): Promise<Row | null>;
   getTripDay(tripId: string, dayId: string): Promise<Row | null>;
+  getTripPoiBySource(tripId: string, sourceProvider: "openstreetmap", sourceId: string): Promise<Row | null>;
   getNextSuggestionRank(tripId: string): Promise<number>;
   insertTripPoi(
     tripId: string,
@@ -40,6 +41,21 @@ export interface TripCustomPoiStore {
       status: "bucket_list" | "planned";
       day_id: string | null;
       suggestion_rank: number;
+      name: string;
+      category: string;
+      summary: string | null;
+      lat: number;
+      lon: number;
+      raw_payload: Record<string, unknown>;
+    },
+  ): Promise<Row | null>;
+  updateTripPoi(
+    tripId: string,
+    poiId: string,
+    patch: {
+      source_type: string;
+      status: "bucket_list" | "planned";
+      day_id: string | null;
       name: string;
       category: string;
       summary: string | null;
@@ -134,14 +150,11 @@ export async function createCustomTripPoi(
     }
   }
 
-  const nextSuggestionRank = await store.getNextSuggestionRank(request.tripId);
-  const insertedPoi = await store.insertTripPoi(request.tripId, {
-    source_provider: "openstreetmap",
-    source_id: buildCustomSourceId(request.tripId, request.input.place),
+  const sourceId = buildCustomSourceId(request.tripId, request.input.place);
+  const poiFields = {
     source_type: request.input.place.sourceType,
     status: request.input.target.kind,
     day_id: dayId,
-    suggestion_rank: nextSuggestionRank,
     name,
     category: request.input.place.sourceCategory || "Custom place",
     summary: request.input.place.displayName.trim() || null,
@@ -156,6 +169,52 @@ export async function createCustomTripPoi(
       sourceCategory: request.input.place.sourceCategory,
       countryName: request.input.place.countryName,
     },
+  } as const;
+  const existingRow = await store.getTripPoiBySource(request.tripId, "openstreetmap", sourceId);
+
+  if (existingRow) {
+    const existingPoi = mapTripPoi(existingRow);
+    if (!existingPoi.isCustom || existingPoi.status !== "removed") {
+      return {
+        ok: false,
+        status: 409,
+        message: "This place is already in your trip.",
+      };
+    }
+
+    const updatedPoi = await store.updateTripPoi(request.tripId, existingPoi.id, poiFields);
+    if (!updatedPoi) {
+      const latestRow = await store.getTripPoiBySource(request.tripId, "openstreetmap", sourceId);
+      if (latestRow) {
+        const latestPoi = mapTripPoi(latestRow);
+        if (!latestPoi.isCustom || latestPoi.status !== "removed") {
+          return {
+            ok: false,
+            status: 409,
+            message: "This place is already in your trip.",
+          };
+        }
+      }
+
+      return {
+        ok: false,
+        status: 500,
+        message: "We could not add this place right now.",
+      };
+    }
+
+    return {
+      ok: true,
+      poi: mapTripPoi(updatedPoi),
+    };
+  }
+
+  const nextSuggestionRank = await store.getNextSuggestionRank(request.tripId);
+  const insertedPoi = await store.insertTripPoi(request.tripId, {
+    source_provider: "openstreetmap",
+    source_id: sourceId,
+    suggestion_rank: nextSuggestionRank,
+    ...poiFields,
   });
 
   if (!insertedPoi) {
@@ -254,9 +313,19 @@ interface InsertChain {
   };
 }
 
+interface UpdateSelectChain {
+  single(): Promise<QueryResult>;
+}
+
+interface UpdateChain {
+  eq(column: string, value: unknown): UpdateChain;
+  select(columns: string): UpdateSelectChain;
+}
+
 interface SupabaseQueryTable {
   select(columns: string): SelectSingleChain;
   insert(values: Record<string, unknown>): InsertChain;
+  update(values: Record<string, unknown>): UpdateChain;
 }
 
 interface SupabaseLikeClient {
@@ -271,6 +340,16 @@ export function createTripCustomPoiStore(supabase: SupabaseLikeClient) {
     },
     async getTripDay(tripId: string, dayId: string) {
       const result = await supabase.from("trip_days").select("id").eq("trip_id", tripId).eq("id", dayId).single();
+      return result.error ? null : result.data;
+    },
+    async getTripPoiBySource(tripId: string, sourceProvider: "openstreetmap", sourceId: string) {
+      const result = await supabase
+        .from("trip_pois")
+        .select("*")
+        .eq("trip_id", tripId)
+        .eq("source_provider", sourceProvider)
+        .eq("source_id", sourceId)
+        .maybeSingle();
       return result.error ? null : result.data;
     },
     async getNextSuggestionRank(tripId: string) {
@@ -307,6 +386,32 @@ export function createTripCustomPoiStore(supabase: SupabaseLikeClient) {
           trip_id: tripId,
           ...row,
         })
+        .select("*")
+        .single();
+
+      return result.error ? null : result.data;
+    },
+    async updateTripPoi(
+      tripId: string,
+      poiId: string,
+      patch: {
+        source_type: string;
+        status: "bucket_list" | "planned";
+        day_id: string | null;
+        name: string;
+        category: string;
+        summary: string | null;
+        lat: number;
+        lon: number;
+        raw_payload: Record<string, unknown>;
+      },
+    ) {
+      const result = await supabase
+        .from("trip_pois")
+        .update(patch)
+        .eq("trip_id", tripId)
+        .eq("id", poiId)
+        .eq("status", "removed")
         .select("*")
         .single();
 

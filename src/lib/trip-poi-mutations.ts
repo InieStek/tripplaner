@@ -12,7 +12,11 @@ interface PlannedTarget {
   dayId: string;
 }
 
-export type TripPoiTransitionTarget = BucketListTarget | PlannedTarget;
+interface RemovedTarget {
+  kind: "removed";
+}
+
+export type TripPoiTransitionTarget = BucketListTarget | PlannedTarget | RemovedTarget;
 
 export interface TripPoiTransitionRequest {
   tripId: string;
@@ -23,7 +27,7 @@ export interface TripPoiTransitionRequest {
 
 export type TripPoiTransitionResult =
   | { ok: true; poi: TripPoiRecord }
-  | { ok: false; status: 400 | 404 | 500; message: string };
+  | { ok: false; status: 400 | 404 | 409 | 500; message: string };
 
 export interface TripPoiMutationStore {
   getOwnedTrip(tripId: string, userId: string): Promise<Row | null>;
@@ -33,9 +37,10 @@ export interface TripPoiMutationStore {
     tripId: string,
     poiId: string,
     patch: {
-      status: "bucket_list" | "planned";
+      status: "bucket_list" | "planned" | "removed";
       day_id: string | null;
     },
+    expectedStatus?: TripPoiRecord["status"],
   ): Promise<Row | null>;
 }
 
@@ -82,7 +87,15 @@ export async function transitionTripPoi(
   }
 
   const currentPoi = mapTripPoi(poiRow);
-  const nextStatus = request.target.kind === "planned" ? "planned" : "bucket_list";
+  if (request.target.kind === "removed" && currentPoi.status !== "planned" && currentPoi.status !== "removed") {
+    return {
+      ok: false,
+      status: 409,
+      message: "Only planned attractions can be removed.",
+    };
+  }
+
+  const nextStatus = request.target.kind;
   const nextDayId = request.target.kind === "planned" ? request.target.dayId.trim() : null;
 
   if (currentPoi.status === nextStatus && currentPoi.dayId === nextDayId) {
@@ -92,12 +105,44 @@ export async function transitionTripPoi(
     };
   }
 
-  const updatedPoi = await store.updateTripPoi(request.tripId, request.poiId, {
-    status: nextStatus,
-    day_id: nextDayId,
-  });
+  const updatedPoi = await store.updateTripPoi(
+    request.tripId,
+    request.poiId,
+    {
+      status: nextStatus,
+      day_id: nextDayId,
+    },
+    request.target.kind === "removed" ? "planned" : undefined,
+  );
 
   if (!updatedPoi) {
+    if (request.target.kind === "removed") {
+      const latestRow = await store.getTripPoi(request.tripId, request.poiId);
+      if (!latestRow) {
+        return {
+          ok: false,
+          status: 404,
+          message: "Attraction not found.",
+        };
+      }
+
+      const latestPoi = mapTripPoi(latestRow);
+      if (latestPoi.status === "removed" && latestPoi.dayId === null) {
+        return {
+          ok: true,
+          poi: latestPoi,
+        };
+      }
+
+      if (latestPoi.status !== "planned") {
+        return {
+          ok: false,
+          status: 409,
+          message: "Only planned attractions can be removed.",
+        };
+      }
+    }
+
     return {
       ok: false,
       status: 500,
@@ -157,17 +202,18 @@ export function createTripPoiMutationStore(supabase: SupabaseLikeClient) {
       tripId: string,
       poiId: string,
       patch: {
-        status: "bucket_list" | "planned";
+        status: "bucket_list" | "planned" | "removed";
         day_id: string | null;
       },
+      expectedStatus?: TripPoiRecord["status"],
     ) {
-      const result = await supabase
-        .from("trip_pois")
-        .update(patch)
-        .eq("trip_id", tripId)
-        .eq("id", poiId)
-        .select("*")
-        .single();
+      let query = supabase.from("trip_pois").update(patch).eq("trip_id", tripId).eq("id", poiId);
+
+      if (expectedStatus) {
+        query = query.eq("status", expectedStatus);
+      }
+
+      const result = await query.select("*").single();
 
       return result.error ? null : result.data;
     },

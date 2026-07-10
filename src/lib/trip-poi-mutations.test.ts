@@ -13,6 +13,7 @@ function createRowStore(seed?: {
   tripDays?: Row[];
   tripPois?: Row[];
   failUpdate?: boolean;
+  statusBeforeUpdate?: "suggested" | "bucket_list" | "planned" | "removed";
 }): TripPoiMutationStore & { snapshot(): { trips: Row[]; tripDays: Row[]; tripPois: Row[] } } {
   const trips = new Map((seed?.trips ?? []).map((trip) => [String(trip.id), { ...trip }]));
   const tripDays = new Map((seed?.tripDays ?? []).map((day) => [String(day.id), { ...day }]));
@@ -31,13 +32,26 @@ function createRowStore(seed?: {
       const day = tripDays.get(dayId);
       return Promise.resolve(day?.trip_id === tripId ? { ...day } : null);
     },
-    updateTripPoi(tripId, poiId, patch) {
-      if (seed?.failUpdate) {
+    updateTripPoi(tripId, poiId, patch, expectedStatus) {
+      let current = tripPois.get(poiId);
+      if (!current?.trip_id || current.trip_id !== tripId) {
         return Promise.resolve(null);
       }
 
-      const current = tripPois.get(poiId);
-      if (!current?.trip_id || current.trip_id !== tripId) {
+      if (seed?.statusBeforeUpdate) {
+        current = {
+          ...current,
+          status: seed.statusBeforeUpdate,
+          day_id: seed.statusBeforeUpdate === "planned" ? current.day_id : null,
+        };
+        tripPois.set(poiId, current);
+      }
+
+      if (expectedStatus && current.status !== expectedStatus) {
+        return Promise.resolve(null);
+      }
+
+      if (seed?.failUpdate) {
         return Promise.resolve(null);
       }
 
@@ -226,6 +240,104 @@ describe("transitionTripPoi", () => {
     });
   });
 
+  it("removes a planned POI and clears its day assignment", async () => {
+    const store = createRowStore({
+      trips: [baseTrip],
+      tripDays: baseDays,
+      tripPois: [createPoi({ status: "planned", day_id: "day-1" })],
+    });
+
+    const result = await runTransition(store, { kind: "removed" });
+
+    expect(result).toMatchObject({
+      ok: true,
+      poi: {
+        id: "poi-1",
+        status: "removed",
+        dayId: null,
+      },
+    });
+    expect(store.snapshot().tripPois[0]).toMatchObject({
+      status: "removed",
+      day_id: null,
+    });
+  });
+
+  it("treats removing an already removed POI as an idempotent success", async () => {
+    const store = createRowStore({
+      trips: [baseTrip],
+      tripDays: baseDays,
+      tripPois: [createPoi({ status: "removed", day_id: null })],
+      failUpdate: true,
+    });
+
+    const result = await runTransition(store, { kind: "removed" });
+
+    expect(result).toMatchObject({
+      ok: true,
+      poi: {
+        status: "removed",
+        dayId: null,
+      },
+    });
+  });
+
+  it("treats a concurrent removal as idempotent when compare-and-set loses the race", async () => {
+    const store = createRowStore({
+      trips: [baseTrip],
+      tripDays: baseDays,
+      tripPois: [createPoi({ status: "planned", day_id: "day-1" })],
+      statusBeforeUpdate: "removed",
+    });
+
+    const result = await runTransition(store, { kind: "removed" });
+
+    expect(result).toMatchObject({
+      ok: true,
+      poi: {
+        status: "removed",
+        dayId: null,
+      },
+    });
+  });
+
+  it("rejects removal when a concurrent request moves the POI out of planned state", async () => {
+    const store = createRowStore({
+      trips: [baseTrip],
+      tripDays: baseDays,
+      tripPois: [createPoi({ status: "planned", day_id: "day-1" })],
+      statusBeforeUpdate: "bucket_list",
+    });
+
+    const result = await runTransition(store, { kind: "removed" });
+
+    expect(result).toEqual({
+      ok: false,
+      status: 409,
+      message: "Only planned attractions can be removed.",
+    });
+    expect(store.snapshot().tripPois[0]).toMatchObject({
+      status: "bucket_list",
+      day_id: null,
+    });
+  });
+
+  it.each(["suggested", "bucket_list"] as const)("rejects removal from %s state", async (status) => {
+    const store = createRowStore({
+      trips: [baseTrip],
+      tripDays: baseDays,
+      tripPois: [createPoi({ status })],
+    });
+
+    const result = await runTransition(store, { kind: "removed" });
+
+    expect(result).toEqual({
+      ok: false,
+      status: 409,
+      message: "Only planned attractions can be removed.",
+    });
+  });
+
   it("rejects unknown trips", async () => {
     const store = createRowStore({
       trips: [],
@@ -294,11 +406,11 @@ describe("transitionTripPoi", () => {
     const store = createRowStore({
       trips: [baseTrip],
       tripDays: baseDays,
-      tripPois: [createPoi()],
+      tripPois: [createPoi({ status: "planned", day_id: "day-1" })],
       failUpdate: true,
     });
 
-    const result = await runTransition(store, { kind: "bucket_list" });
+    const result = await runTransition(store, { kind: "removed" });
 
     expect(result).toEqual({
       ok: false,
@@ -312,7 +424,7 @@ describe("createTripPoiMutationStore", () => {
   it("builds a store contract around a Supabase-style client", async () => {
     const rows = {
       trip: { id: "trip-1", user_id: "user-1" },
-      poi: createPoi(),
+      poi: createPoi({ status: "planned", day_id: "day-1" }),
       day: baseDays[0],
     };
 
@@ -374,7 +486,10 @@ describe("createTripPoiMutationStore", () => {
                       return createSelectSingle(null);
                     }
 
-                    const matches = filters.get("id") === rows.poi.id && filters.get("trip_id") === rows.poi.trip_id;
+                    const matches =
+                      filters.get("id") === rows.poi.id &&
+                      filters.get("trip_id") === rows.poi.trip_id &&
+                      filters.get("status") === rows.poi.status;
                     return createSelectSingle(matches ? { ...rows.poi, ...values } : null);
                   },
                 };
@@ -391,14 +506,19 @@ describe("createTripPoiMutationStore", () => {
     await expect(store.getTripPoi("trip-1", "poi-1")).resolves.toEqual(rows.poi);
     await expect(store.getTripDay("trip-1", "day-1")).resolves.toEqual(rows.day);
     await expect(
-      store.updateTripPoi("trip-1", "poi-1", {
-        status: "planned",
-        day_id: "day-1",
-      }),
+      store.updateTripPoi(
+        "trip-1",
+        "poi-1",
+        {
+          status: "removed",
+          day_id: null,
+        },
+        "planned",
+      ),
     ).resolves.toMatchObject({
       id: "poi-1",
-      status: "planned",
-      day_id: "day-1",
+      status: "removed",
+      day_id: null,
     });
   });
 });

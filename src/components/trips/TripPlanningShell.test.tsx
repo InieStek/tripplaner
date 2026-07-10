@@ -84,4 +84,24 @@ describe("TripPlanningShell source contracts", () => {
     expect(legacyMapSource).toContain("Use the interactive planner map for zoom and pan");
     expect(legacyMapSource).not.toContain("Planner edits stay off-map until the next slice");
   });
+
+  it("routes confirmed planned-card removal through persisted and guest canonical state", () => {
+    const shellSource = readFileSync(resolve("src/components/trips/TripPlanningShell.tsx"), "utf8");
+    const cardSource = readFileSync(resolve("src/components/trips/TripPlannerPoiCard.tsx"), "utf8");
+    const dialogSource = readFileSync(resolve("src/components/trips/TripPoiRemoveDialog.tsx"), "utf8");
+    const guestSource = readFileSync(resolve("src/lib/guest-trip-state.ts"), "utf8");
+
+    expect(cardSource).toContain("onRemovePlanned?: (poi: TripPoiRecord) => void;");
+    expect(cardSource).toContain('{context === "planned" ? (');
+    expect(cardSource).toContain("<TripPoiRemoveDialog");
+    expect(dialogSource).toContain("Remove from day");
+    expect(dialogSource).toContain("Remove attraction");
+    expect(dialogSource).toContain("onConfirm();");
+    expect(shellSource).toContain("function removePlannedPoi(poi: TripPoiRecord)");
+    expect(shellSource).toContain('applyGuestPoiTarget(poi, { kind: "removed" })');
+    expect(shellSource).toContain('status: "removed"');
+    expect(shellSource).toContain("/pois/${poi.id}/remove");
+    expect(shellSource).toContain("onRemovePlanned={removePlannedPoi}");
+    expect(guestSource).toContain('GuestPoiPlacementTarget | { kind: "removed" }');
+  });
 });
