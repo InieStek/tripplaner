@@ -91,7 +91,7 @@ export default function SchedulePanel({
                 {section.pois.length > 0 ? (
                   <div className="mt-4 grid gap-3">{section.pois.map((poi) => renderPoiCard(poi, "planned"))}</div>
                 ) : (
-                  <div className="mt-4 rounded-lg border border-dashed border-white/10 bg-white/5 p-4 text-sm text-blue-100/60">
+                  <div className="mt-4 rounded-2xl border-2 border-dashed border-white/10 bg-slate-950/50 p-6 text-sm text-blue-100/60">
                     No attractions assigned yet. Use the bucket-list or suggested pool to fill this day.
                   </div>
                 )}

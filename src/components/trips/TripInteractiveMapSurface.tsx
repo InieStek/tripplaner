@@ -1,3 +1,4 @@
+import { Minus, Plus, RotateCcw } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import "leaflet/dist/leaflet.css";
 import { buildTripMapBounds } from "@/lib/trip-map";
@@ -11,20 +12,16 @@ interface MapTileProvider {
 
 const MAP_TILE_PROVIDERS: readonly MapTileProvider[] = [
   {
-    url: "https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png",
+    url: "https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png",
     attribution:
       '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions">CARTO</a>',
     subdomains: "abcd",
   },
   {
-    url: "https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",
-    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
-    subdomains: "abc",
-  },
-  {
-    url: "https://{s}.tile.openstreetmap.fr/hot/{z}/{x}/{y}.png",
-    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
-    subdomains: "abc",
+    url: "https://{s}.basemaps.cartocdn.com/dark_nolabels/{z}/{x}/{y}{r}.png",
+    attribution:
+      '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions">CARTO</a>',
+    subdomains: "abcd",
   },
 ];
 
@@ -48,6 +45,8 @@ interface Props {
   onViewportChange: (viewport: TripMapViewport) => void;
   aspectClass?: string;
   fitPadding?: number;
+  selectedMarkerId: string | null;
+  onSelectedMarkerChange: (markerId: string | null) => void;
 }
 
 function getMarkerTone(kind: StaticMapPoint["kind"]) {
@@ -83,28 +82,43 @@ function renderMarkers(
   leaflet: typeof import("leaflet"),
   markersLayer: import("leaflet").LayerGroup,
   points: StaticMapPoint[],
+  selectedMarkerId: string | null,
+  onSelectedMarkerChange: (markerId: string | null) => void,
 ) {
   markersLayer.clearLayers();
   points.forEach((point, index) => {
+    const isSelected = point.id === selectedMarkerId;
     const icon = leaflet.divIcon({
       className: "trip-map-div-icon",
       html: `
-        <div class="flex min-w-max items-center gap-2">
-          <div class="flex h-10 w-10 items-center justify-center rounded-full border text-[11px] font-semibold shadow-lg shadow-black/30 ${getMarkerTone(point.kind)}">
-            ${getMarkerLabel(point.kind, index)}
-          </div>
-          <div class="max-w-[170px] rounded-md border border-white/80 bg-white/95 px-2 py-1 text-[11px] font-semibold leading-tight text-slate-900 shadow-lg shadow-black/20">
-            ${escapeHtml(shortLabel(point.label))}
-          </div>
+        <div class="trip-map-marker ${isSelected ? "is-selected" : ""}" role="img" aria-label="${escapeHtml(point.label)}">
+          <span class="trip-map-marker-dot ${getMarkerTone(point.kind)}">${getMarkerLabel(point.kind, index)}</span>
+          <span class="trip-map-marker-label">${escapeHtml(shortLabel(point.label))}</span>
         </div>
       `,
       iconSize: [220, 40],
       iconAnchor: [20, 20],
     });
 
-    leaflet
-      .marker([point.lat, point.lon], { icon })
-      .addTo(markersLayer)
+    const marker = leaflet
+      .marker([point.lat, point.lon], {
+        icon,
+        keyboard: true,
+        title: point.label,
+        zIndexOffset: isSelected ? 1000 : 0,
+      })
+      .addTo(markersLayer);
+
+    marker
+      .on("click keypress", () => {
+        onSelectedMarkerChange(point.id);
+      })
+      .on("mouseover focus", () => {
+        marker.setZIndexOffset(1000);
+      })
+      .on("mouseout blur", () => {
+        marker.setZIndexOffset(isSelected ? 1000 : 0);
+      })
       .bindTooltip(point.label, { direction: "top", offset: [0, -12], opacity: 1, sticky: true });
   });
 }
@@ -133,6 +147,8 @@ export default function TripInteractiveMapSurface({
   onViewportChange,
   aspectClass = "aspect-[760/420]",
   fitPadding = 64,
+  selectedMarkerId,
+  onSelectedMarkerChange,
 }: Props) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<import("leaflet").Map | null>(null);
@@ -149,6 +165,8 @@ export default function TripInteractiveMapSurface({
   const pointsRef = useRef(points);
   const viewportRef = useRef<TripMapViewport | null>(viewport);
   const onViewportChangeRef = useRef(onViewportChange);
+  const onSelectedMarkerChangeRef = useRef(onSelectedMarkerChange);
+  const selectedMarkerIdRef = useRef(selectedMarkerId);
   const programmaticViewportRef = useRef(false);
   const lastAutoFitBoundsKeyRef = useRef<string | null>(null);
   const boundsRef = useRef(bounds);
@@ -162,6 +180,14 @@ export default function TripInteractiveMapSurface({
   useEffect(() => {
     onViewportChangeRef.current = onViewportChange;
   }, [onViewportChange]);
+
+  useEffect(() => {
+    onSelectedMarkerChangeRef.current = onSelectedMarkerChange;
+  }, [onSelectedMarkerChange]);
+
+  useEffect(() => {
+    selectedMarkerIdRef.current = selectedMarkerId;
+  }, [selectedMarkerId]);
 
   useEffect(() => {
     pointsRef.current = points;
@@ -182,7 +208,7 @@ export default function TripInteractiveMapSurface({
       }
 
       const map = leaflet.map(containerRef.current, {
-        zoomControl: true,
+        zoomControl: false,
         scrollWheelZoom: true,
         dragging: true,
         touchZoom: true,
@@ -226,7 +252,9 @@ export default function TripInteractiveMapSurface({
       const markersLayer = leaflet.layerGroup().addTo(map);
       mapRef.current = map;
       markersRef.current = markersLayer;
-      renderMarkers(leaflet, markersLayer, pointsRef.current);
+      renderMarkers(leaflet, markersLayer, pointsRef.current, selectedMarkerIdRef.current, (markerId) => {
+        onSelectedMarkerChangeRef.current(markerId);
+      });
 
       const updateViewport = () => {
         if (programmaticViewportRef.current) {
@@ -275,6 +303,9 @@ export default function TripInteractiveMapSurface({
       }
 
       map.on("moveend", updateViewport);
+      requestAnimationFrame(() => {
+        map.invalidateSize({ animate: false });
+      });
     }
 
     void setupMap();
@@ -294,6 +325,22 @@ export default function TripInteractiveMapSurface({
   }, []);
 
   useEffect(() => {
+    const container = containerRef.current;
+    const map = mapRef.current;
+    if (!container || !map) {
+      return;
+    }
+
+    const observer = new ResizeObserver(() => {
+      map.invalidateSize({ animate: false });
+    });
+    observer.observe(container);
+    return () => {
+      observer.disconnect();
+    };
+  }, [isReady]);
+
+  useEffect(() => {
     const leaflet = leafletRef.current;
     const map = mapRef.current;
     const markersLayer = markersRef.current;
@@ -302,7 +349,9 @@ export default function TripInteractiveMapSurface({
       return;
     }
 
-    renderMarkers(leaflet, markersLayer, points);
+    renderMarkers(leaflet, markersLayer, points, selectedMarkerId, (markerId) => {
+      onSelectedMarkerChangeRef.current(markerId);
+    });
 
     if (viewport?.mode === "auto" && lastAutoFitBoundsKeyRef.current !== boundsKey) {
       programmaticViewportRef.current = true;
@@ -359,7 +408,16 @@ export default function TripInteractiveMapSurface({
     }
 
     setZoomLevel(map.getZoom());
-  }, [boundsKey, points, viewport]);
+  }, [boundsKey, points, selectedMarkerId, viewport]);
+
+  const handleZoom = (delta: number) => {
+    const map = mapRef.current;
+    if (!map) {
+      return;
+    }
+
+    map.setZoom(map.getZoom() + delta);
+  };
 
   const handleReset = () => {
     void (async () => {
@@ -417,16 +475,17 @@ export default function TripInteractiveMapSurface({
       `}</style>
 
       <div
-        className={`pointer-events-none absolute inset-0 z-10 bg-[linear-gradient(135deg,rgba(226,232,240,0.96),rgba(186,230,253,0.9))] transition-opacity ${isReady ? "opacity-0" : "opacity-100"}`}
+        className={`pointer-events-none absolute inset-0 z-10 bg-slate-950 transition-opacity ${isReady ? "opacity-0" : "opacity-100"}`}
       >
-        <div className="absolute top-4 left-4 rounded-lg border border-slate-900/10 bg-white/90 px-3 py-2 text-xs font-semibold text-slate-800 shadow-lg shadow-slate-900/10">
-          Loading city map
+        <div className="absolute inset-4 animate-pulse rounded-2xl border border-white/10 bg-[radial-gradient(circle_at_18%_18%,rgba(34,211,238,0.14),transparent_30%),linear-gradient(135deg,#0f172a,#020617)]" />
+        <div className="absolute top-6 left-6 rounded-full border border-white/10 bg-slate-950/85 px-3 py-2 text-xs font-medium text-blue-100/75 backdrop-blur">
+          Loading dark city map
         </div>
       </div>
 
       <div
         ref={containerRef}
-        className={`trip-leaflet-map absolute inset-0 z-0 bg-slate-200 ${isTileLayerUnavailable ? "opacity-0" : "opacity-100"}`}
+        className={`trip-leaflet-map absolute inset-0 z-0 bg-slate-950 ${isTileLayerUnavailable ? "opacity-0" : "opacity-100"}`}
       />
 
       <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_top,rgba(34,211,238,0.12),transparent_55%)]" />
@@ -443,22 +502,49 @@ export default function TripInteractiveMapSurface({
         </div>
       ) : null}
 
-      <div
-        aria-live="polite"
-        className="absolute top-3 right-3 z-20 flex items-center gap-2 rounded-full border border-white/10 bg-slate-950/80 px-3 py-2 text-[11px] font-medium text-blue-100/80 shadow-lg shadow-black/20 backdrop-blur"
-      >
-        <span>{isReady ? `Zoom ${zoomLevel ?? "..."}` : "Loading map..."}</span>
-        {hasTileLayerError && !isTileLayerUnavailable && activeTileProviderIndex > 0 ? (
-          <span className="text-amber-100">using backup tiles</span>
-        ) : null}
-        <button
-          type="button"
-          className="rounded-full border border-cyan-300/25 bg-cyan-300/10 px-2 py-1 text-cyan-100 transition-colors hover:bg-cyan-300/20"
-          aria-label="Recenter map"
-          onClick={handleReset}
+      <div className="absolute top-3 right-3 z-20 flex items-start gap-2">
+        <div
+          aria-live="polite"
+          className="rounded-full border border-white/10 bg-slate-950/80 px-3 py-2 text-[11px] font-medium text-blue-100/80 shadow-lg shadow-black/20 backdrop-blur"
         >
-          Recenter
-        </button>
+          <span>{isReady ? `Zoom ${zoomLevel ?? "..."}` : "Loading map..."}</span>
+          {hasTileLayerError && !isTileLayerUnavailable && activeTileProviderIndex > 0 ? (
+            <span className="ml-2 text-amber-100">using dark backup tiles</span>
+          ) : null}
+        </div>
+        <div className="flex overflow-hidden rounded-xl border border-white/10 bg-white/5 shadow-lg shadow-black/20 backdrop-blur-md">
+          <button
+            type="button"
+            className="flex size-9 items-center justify-center text-blue-100 transition-colors hover:bg-white/10 hover:text-white disabled:opacity-50"
+            aria-label="Zoom in"
+            disabled={!isReady}
+            onClick={() => {
+              handleZoom(1);
+            }}
+          >
+            <Plus className="size-4" />
+          </button>
+          <button
+            type="button"
+            className="flex size-9 items-center justify-center border-l border-white/10 text-blue-100 transition-colors hover:bg-white/10 hover:text-white disabled:opacity-50"
+            aria-label="Zoom out"
+            disabled={!isReady}
+            onClick={() => {
+              handleZoom(-1);
+            }}
+          >
+            <Minus className="size-4" />
+          </button>
+          <button
+            type="button"
+            className="flex size-9 items-center justify-center border-l border-white/10 text-cyan-100 transition-colors hover:bg-cyan-300/10 hover:text-cyan-50"
+            aria-label="Recenter map"
+            disabled={!isReady}
+            onClick={handleReset}
+          >
+            <RotateCcw className="size-4" />
+          </button>
+        </div>
       </div>
     </div>
   );

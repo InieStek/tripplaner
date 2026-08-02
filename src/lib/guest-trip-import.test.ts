@@ -3,6 +3,7 @@ import {
   GUEST_SAVE_INTENT_TTL_MS,
   applyGuestPoiTarget,
   buildGuestDemoState,
+  buildNovemberGuestDemoState,
   createGuestCustomPoi,
   createGuestTripEnvelope,
 } from "./guest-trip-state";
@@ -52,6 +53,31 @@ function buildImportEnvelope() {
 }
 
 describe("guest trip import normalization", () => {
+  it("preserves a fixture's city and dates while excluding display-only stay context", () => {
+    const fixture = buildNovemberGuestDemoState();
+    const envelope = createGuestTripEnvelope(fixture.pois, {
+      now: NOW,
+      createSnapshotId: () => SNAPSHOT_ID,
+      trip: fixture.trip,
+    });
+    const result = normalizeGuestTripImport(
+      {
+        ...envelope,
+        saveIntent: {
+          startedAt: NOW.toISOString(),
+          expiresAt: new Date(NOW.getTime() + GUEST_SAVE_INTENT_TTL_MS).toISOString(),
+        },
+      },
+      { persistedTripId: PERSISTED_TRIP_ID, now: NOW },
+    );
+
+    expect(result).toMatchObject({
+      ok: true,
+      trip: { cityName: "New York City", startDate: "2026-11-11", endDate: "2026-11-18" },
+    });
+    expect(JSON.stringify(result)).not.toContain("The Capital Hotel");
+  });
+
   it("normalizes the complete canonical snapshot and remaps guest days", () => {
     const result = normalizeGuestTripImport(buildImportEnvelope(), {
       persistedTripId: PERSISTED_TRIP_ID,

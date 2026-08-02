@@ -160,6 +160,106 @@
   box-shadow: var(--app-shadow);
 }
 
+@utility trip-editorial {
+  background:
+    radial-gradient(circle at 15% 10%, rgba(56, 189, 248, 0.12), transparent 28rem),
+    radial-gradient(circle at 88% 34%, rgba(59, 130, 246, 0.1), transparent 32rem), #020617;
+}
+
+@utility trip-grain {
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 180 180' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.8'/%3E%3C/svg%3E");
+}
+
+.trip-map-div-icon {
+  background: transparent;
+  border: 0;
+}
+
+.trip-map-marker {
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: max-content;
+  min-width: 2.75rem;
+  padding: 0.125rem;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 9999px;
+  background: rgba(2, 6, 23, 0.92);
+  box-shadow: 0 12px 28px rgba(2, 6, 23, 0.5);
+  transition: transform 160ms ease;
+}
+
+.trip-map-marker:hover,
+.trip-map-marker.is-selected {
+  transform: translateY(-2px) scale(1.03);
+}
+
+.trip-map-marker-dot {
+  display: flex;
+  width: 2.25rem;
+  height: 2.25rem;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  border-radius: 9999px;
+  box-shadow:
+    0 0 0 1px rgba(15, 23, 42, 0.95),
+    0 0 18px rgba(34, 211, 238, 0.35);
+}
+
+.trip-map-marker-label {
+  max-width: 0;
+  overflow: hidden;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: #e0f2fe;
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1;
+  opacity: 0;
+  padding: 0;
+  transition:
+    max-width 180ms ease,
+    opacity 180ms ease,
+    padding 180ms ease;
+  white-space: nowrap;
+}
+
+.trip-map-marker:hover .trip-map-marker-label,
+.trip-map-marker:focus-within .trip-map-marker-label,
+.trip-map-marker.is-selected .trip-map-marker-label {
+  max-width: 11rem;
+  opacity: 1;
+  padding: 0.55rem 0.6rem 0.55rem 0.35rem;
+}
+
+@keyframes trip-enter {
+  from {
+    opacity: 0;
+    transform: translateY(0.75rem);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@utility trip-enter {
+  animation: trip-enter 360ms ease-out both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+  }
+}
+
 @layer base {
   * {
     @apply border-border outline-ring/50;
@@ -171,12 +271,6 @@
     @apply bg-background text-foreground;
     background-color: var(--app-bg);
     color: #eef2ff;
-    font-family:
-      "Inter",
-      "Plus Jakarta Sans",
-      "Geist",
-      ui-sans-serif,
-      system-ui,
-      sans-serif;
+    font-family: "Inter", "Plus Jakarta Sans", "Geist", ui-sans-serif, system-ui, sans-serif;
   }
 }

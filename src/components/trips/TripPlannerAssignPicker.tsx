@@ -1,5 +1,6 @@
 import { CalendarDays, Check } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import type { TripDay, TripPoiRecord } from "@/types";
 
 export type TripPlannerPoiCardContext = "suggested" | "bucket" | "planned";
@@ -35,7 +36,12 @@ export default function TripPlannerAssignPicker({
   const isOpen = pickerState?.poiId === poi.id && pickerState.context === context;
 
   return (
-    <div className="relative">
+    <Dialog
+      open={isOpen}
+      onOpenChange={(nextOpen) => {
+        onToggle(nextOpen ? { poiId: poi.id, context } : null);
+      }}
+    >
       <Button
         type="button"
         size="sm"
@@ -50,30 +56,34 @@ export default function TripPlannerAssignPicker({
         Assign to day
       </Button>
 
-      {isOpen ? (
-        <div className="absolute top-full right-0 z-20 mt-2 w-48 rounded-xl border border-white/10 bg-slate-950/95 p-2 shadow-2xl shadow-black/40">
-          <p className="px-2 pb-2 text-xs tracking-[0.16em] text-blue-100/45 uppercase">Choose day</p>
-          <div className="grid gap-1">
-            {tripDays.map((day) => {
-              const active = poi.dayId === day.id;
-              return (
-                <button
-                  key={day.id}
-                  type="button"
-                  disabled={isPending}
-                  className="flex items-center justify-between rounded-lg px-3 py-2 text-left text-sm text-white transition-colors hover:bg-white/5 disabled:opacity-60"
-                  onClick={() => {
-                    onAssignToDay(poi, day);
-                  }}
-                >
-                  <span>{dayLabel(day)}</span>
-                  {active ? <Check className="size-4 text-emerald-300" /> : null}
-                </button>
-              );
-            })}
-          </div>
+      <DialogContent className="max-h-[min(80dvh,36rem)] overflow-y-auto">
+        <DialogHeader>
+          <DialogTitle>Assign {poi.name}</DialogTitle>
+          <DialogDescription>Choose the day where this attraction belongs.</DialogDescription>
+        </DialogHeader>
+        <div className="grid gap-2">
+          {tripDays.map((day) => {
+            const active = poi.dayId === day.id;
+            return (
+              <button
+                key={day.id}
+                type="button"
+                disabled={isPending}
+                className="flex items-center justify-between rounded-xl border border-white/10 bg-white/5 px-4 py-3 text-left text-sm text-white transition-colors hover:bg-white/10 disabled:opacity-60"
+                onClick={() => {
+                  onAssignToDay(poi, day);
+                }}
+              >
+                <span>
+                  <span className="block font-medium">{dayLabel(day)}</span>
+                  <span className="mt-1 block text-xs text-blue-100/55">{day.tripDate}</span>
+                </span>
+                {active ? <Check className="size-4 text-emerald-300" /> : null}
+              </button>
+            );
+          })}
         </div>
-      ) : null}
-    </div>
+      </DialogContent>
+    </Dialog>
   );
 }

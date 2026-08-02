@@ -52,7 +52,8 @@ describe("TripPlanner phase 3 source contracts", () => {
     expect(discoverSource).toContain('"viewpoint"');
     expect(discoverSource).toContain('"bridge"');
     expect(discoverSource).toContain('activeGroupFilter === "all" ? pois : grouped[activeGroupFilter]');
-    expect(poiCardSource).toContain("min-[1500px]:grid-cols-[120px_minmax(0,1fr)]");
+    expect(poiCardSource).toContain('className="aspect-[5/3]"');
+    expect(poiCardSource).toContain("animate-pulse");
     expect(displaySource).not.toContain("images.unsplash.com");
     expect(thumbnailSource).toContain("getTripPoiDisplayAccentClass");
     expect(thumbnailSource).toContain("thumbnailUrl && failedThumbnailUrl !== thumbnailUrl");

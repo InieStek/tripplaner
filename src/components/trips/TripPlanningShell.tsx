@@ -1,4 +1,5 @@
 import { startTransition, useDeferredValue, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { DragDropProvider, DragOverlay } from "@dnd-kit/react";
 import GuestSaveDialog from "@/components/trips/GuestSaveDialog";
 import DiscoverPanel from "@/components/trips/DiscoverPanel";
 import MobilePlannerNav, { type MobilePlannerView } from "@/components/trips/MobilePlannerNav";
@@ -30,6 +31,7 @@ import type { TripMapViewport } from "@/lib/trip-map";
 import type { TripDay, TripDraft, TripPoiRecord } from "@/types";
 import type { PlaceSuggestion } from "@/types";
 import { getTripPoiDisplayGroup, type TripPoiDisplayGroup } from "@/components/trips/trip-poi-display";
+import { canDropTripPoi, resolveTripPlannerDropTarget } from "@/components/trips/trip-planner-dnd";
 
 interface Props {
   trip: TripDraft;
@@ -144,7 +146,7 @@ export default function TripPlanningShell({ trip, tripDays, pois: initialPois, g
     if (result.reason === "missing") {
       try {
         return {
-          envelope: createGuestTripEnvelope(initialPois),
+          envelope: createGuestTripEnvelope(initialPois, { trip }),
           pois: initialPois,
           storageError: null,
         };
@@ -169,6 +171,20 @@ export default function TripPlanningShell({ trip, tripDays, pois: initialPois, g
   const [isGuestSaveDialogOpen, setIsGuestSaveDialogOpen] = useState(false);
   const [guestStorageError, setGuestStorageError] = useState<string | null>(guestInitialization?.storageError ?? null);
   const [guestSaveState, setGuestSaveState] = useState<GuestSaveState>("idle");
+  const [draggingPoiId, setDraggingPoiId] = useState<string | null>(null);
+  const dragTargetRef = useRef<string | null>(null);
+  const pendingPoiFetchStartedRef = useRef(false);
+
+  useEffect(() => {
+    if (guestMode || trip.poiFetchStatus !== "pending" || pendingPoiFetchStartedRef.current) {
+      return;
+    }
+
+    pendingPoiFetchStartedRef.current = true;
+    void fetch(`/api/trips/${trip.id}/retry`, { method: "POST", redirect: "follow" }).finally(() => {
+      window.location.reload();
+    });
+  }, [guestMode, trip.id, trip.poiFetchStatus]);
   const [guestSaveError, setGuestSaveError] = useState<string | null>(null);
   const isCompactLayout = useCompactLayout();
   const isGuestMode = guestMode?.enabled ?? false;
@@ -657,124 +673,178 @@ export default function TripPlanningShell({ trip, tripDays, pois: initialPois, g
     );
   }
 
-  return (
-    <section className="space-y-4 pb-28 xl:pb-0">
-      <MobilePlannerNav activeView={mobileView} onViewChange={setMobileView} />
-      {guestMode && !guestMode.authenticated ? (
-        <GuestSaveDialog
-          nextPath={guestMode.nextPath}
-          open={isGuestSaveDialogOpen}
-          onOpenChange={setIsGuestSaveDialogOpen}
-          onStartAuthentication={startGuestAuthentication}
-        />
-      ) : null}
+  function handleDragStart(event: { operation: { source: { data?: { poiId?: string } } | null } }) {
+    dragTargetRef.current = null;
+    setDraggingPoiId(event.operation.source?.data?.poiId ?? null);
+  }
 
-      <section className="panel-product p-4 sm:p-6">
-        <div className="flex flex-wrap items-start justify-between gap-4">
-          <div>
-            <p className="text-sm font-medium tracking-[0.22em] text-cyan-300 uppercase">Planning workspace</p>
-            <h2 className="mt-3 text-2xl font-semibold text-white">My trip schedule</h2>
-            <p className="mt-2 max-w-2xl text-sm leading-6 text-blue-100/65">
-              Keep the itinerary first, then pull in discoveries when a place fits a real day.
-            </p>
+  function handleDragOver(event: { operation: { target: { id: string | number } | null } }) {
+    dragTargetRef.current = event.operation.target ? String(event.operation.target.id) : null;
+  }
+
+  function handleDragEnd(event: {
+    operation: { source: { data?: { poiId?: string } } | null; target: { id: string | number } | null };
+  }) {
+    setDraggingPoiId(null);
+    const poiId = event.operation.source?.data?.poiId;
+    const rawTarget = event.operation.target ? String(event.operation.target.id) : dragTargetRef.current;
+    dragTargetRef.current = null;
+    const target = resolveTripPlannerDropTarget(rawTarget, tripDays);
+    const poi = pois.find((candidate) => candidate.id === poiId);
+    if (!poi || !target || !canDropTripPoi(poi, target)) return;
+    if (target.kind === "bucket") moveToBucketList(poi);
+    else {
+      const day = tripDays.find((candidate) => candidate.id === target.dayId);
+      if (day) assignToDay(poi, day);
+    }
+  }
+
+  const draggingPoi = draggingPoiId ? (pois.find((poi) => poi.id === draggingPoiId) ?? null) : null;
+
+  return (
+    <DragDropProvider onDragEnd={handleDragEnd} onDragOver={handleDragOver} onDragStart={handleDragStart}>
+      <section className="trip-enter space-y-4 pb-28 xl:pb-0">
+        <MobilePlannerNav activeView={mobileView} onViewChange={setMobileView} />
+        {guestMode && !guestMode.authenticated ? (
+          <GuestSaveDialog
+            nextPath={guestMode.nextPath}
+            open={isGuestSaveDialogOpen}
+            onOpenChange={setIsGuestSaveDialogOpen}
+            onStartAuthentication={startGuestAuthentication}
+          />
+        ) : null}
+
+        <section className="panel-product p-4 sm:p-6">
+          <div className="flex flex-wrap items-start justify-between gap-4">
+            <div>
+              <p className="text-sm font-medium tracking-[0.22em] text-cyan-300 uppercase">Planning workspace</p>
+              <h2 className="mt-3 text-2xl font-semibold text-white">My trip schedule</h2>
+              <p className="mt-2 max-w-2xl text-sm leading-6 text-blue-100/65">
+                Keep the itinerary first, then pull in discoveries when a place fits a real day.
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2 text-xs text-blue-100/60">
+              {guestMode ? (
+                <>
+                  <span className="rounded-full border border-amber-300/20 bg-amber-300/10 px-3 py-1 text-amber-100 uppercase">
+                    Guest demo
+                  </span>
+                  <Button
+                    type="button"
+                    size="sm"
+                    className="rounded-full bg-cyan-300 px-4 text-slate-950 hover:bg-cyan-200"
+                    disabled={guestMode.authenticated && guestSaveState === "pending"}
+                    onClick={() => {
+                      if (guestMode.authenticated) {
+                        void saveAuthenticatedGuestTrip();
+                      } else {
+                        setIsGuestSaveDialogOpen(true);
+                      }
+                    }}
+                  >
+                    {guestSaveState === "pending" ? "Saving..." : "Save this trip"}
+                  </Button>
+                </>
+              ) : null}
+              <span className="rounded-full border border-white/10 bg-white/5 px-3 py-1 uppercase">
+                {displayedSuggestedPois.length} suggested
+              </span>
+              <span className="rounded-full border border-white/10 bg-white/5 px-3 py-1 uppercase">
+                {displayedBucketPois.length} bucketed
+              </span>
+              <span className="rounded-full border border-white/10 bg-white/5 px-3 py-1 uppercase">
+                {snapshot.plannedByDay.reduce((total, section) => total + section.pois.length, 0)} planned
+              </span>
+            </div>
           </div>
-          <div className="flex flex-wrap items-center gap-2 text-xs text-blue-100/60">
-            {guestMode ? (
-              <>
-                <span className="rounded-full border border-amber-300/20 bg-amber-300/10 px-3 py-1 text-amber-100 uppercase">
-                  Guest demo
-                </span>
-                <Button
+
+          {guestMode?.authenticated && guestMode.savePending && !guestSaveError ? (
+            <p className="mt-4 rounded-2xl border border-cyan-300/20 bg-cyan-300/10 p-4 text-sm text-cyan-50">
+              Authentication complete. Review your demo edits and click Save again to persist this trip.
+            </p>
+          ) : null}
+          {guestSaveError || guestStorageError ? (
+            <p
+              role="alert"
+              className="mt-4 rounded-2xl border border-red-300/25 bg-red-400/10 p-4 text-sm text-red-100"
+            >
+              {guestSaveError ?? guestStorageError}
+              {guestMode?.authenticated && guestSaveState === "error" ? (
+                <button
                   type="button"
-                  size="sm"
-                  className="rounded-full bg-cyan-300 px-4 text-slate-950 hover:bg-cyan-200"
-                  disabled={guestMode.authenticated && guestSaveState === "pending"}
+                  className="ml-2 font-semibold underline underline-offset-4"
                   onClick={() => {
-                    if (guestMode.authenticated) {
-                      void saveAuthenticatedGuestTrip();
-                    } else {
-                      setIsGuestSaveDialogOpen(true);
-                    }
+                    void saveAuthenticatedGuestTrip();
                   }}
                 >
-                  {guestSaveState === "pending" ? "Saving..." : "Save this trip"}
-                </Button>
-              </>
-            ) : null}
-            <span className="rounded-full border border-white/10 bg-white/5 px-3 py-1 uppercase">
-              {displayedSuggestedPois.length} suggested
-            </span>
-            <span className="rounded-full border border-white/10 bg-white/5 px-3 py-1 uppercase">
-              {displayedBucketPois.length} bucketed
-            </span>
-            <span className="rounded-full border border-white/10 bg-white/5 px-3 py-1 uppercase">
-              {snapshot.plannedByDay.reduce((total, section) => total + section.pois.length, 0)} planned
-            </span>
-          </div>
-        </div>
+                  Retry
+                </button>
+              ) : null}
+            </p>
+          ) : null}
 
-        {guestMode?.authenticated && guestMode.savePending && !guestSaveError ? (
-          <p className="mt-4 rounded-2xl border border-cyan-300/20 bg-cyan-300/10 p-4 text-sm text-cyan-50">
-            Authentication complete. Review your demo edits and click Save again to persist this trip.
-          </p>
-        ) : null}
-        {guestSaveError || guestStorageError ? (
-          <p role="alert" className="mt-4 rounded-2xl border border-red-300/25 bg-red-400/10 p-4 text-sm text-red-100">
-            {guestSaveError ?? guestStorageError}
-            {guestMode?.authenticated && guestSaveState === "error" ? (
-              <button
-                type="button"
-                className="ml-2 font-semibold underline underline-offset-4"
-                onClick={() => {
-                  void saveAuthenticatedGuestTrip();
-                }}
-              >
-                Retry
-              </button>
-            ) : null}
-          </p>
-        ) : null}
+          <div className="mt-6 grid min-w-0 gap-4 xl:grid-cols-[minmax(20rem,0.38fr)_minmax(0,0.62fr)] xl:items-start">
+            <div className={mobileView === "plan" ? "min-w-0" : "hidden xl:block"}>
+              <SchedulePanel
+                activeDay={activeDay}
+                isPoiLoading={
+                  trip.poiFetchStatus === "pending" &&
+                  snapshot.plannedByDay.every((section) => section.pois.length === 0)
+                }
+                isRefreshing={isUiRefreshing}
+                mobileMode={isCompactLayout ? (mobileView === "discover" ? "discover" : "plan") : undefined}
+                onActiveDayChange={setActiveDay}
+                onToggleDaySection={toggleDaySection}
+                renderPoiCard={renderPoiCard}
+                sectionState={sectionState}
+                snapshot={snapshot}
+                tripDays={tripDays}
+              />
+            </div>
 
-        <div className="mt-6 grid min-w-0 gap-4 xl:grid-cols-[minmax(0,0.72fr)_minmax(320px,0.7fr)_minmax(420px,1.18fr)] xl:items-start">
-          <div className={mobileView === "plan" ? "min-w-0" : "hidden xl:block"}>
-            <SchedulePanel
-              activeDay={activeDay}
-              isPoiLoading={
-                trip.poiFetchStatus === "pending" && snapshot.plannedByDay.every((section) => section.pois.length === 0)
-              }
-              isRefreshing={isUiRefreshing}
-              mobileMode={isCompactLayout ? (mobileView === "discover" ? "discover" : "plan") : undefined}
-              onActiveDayChange={setActiveDay}
-              onToggleDaySection={toggleDaySection}
-              renderPoiCard={renderPoiCard}
-              sectionState={sectionState}
-              snapshot={snapshot}
-              tripDays={tripDays}
-            />
-          </div>
+            <div className={mobileView === "discover" ? "min-w-0 space-y-4" : "hidden min-w-0 space-y-4 xl:block"}>
+              <DiscoverPanel
+                bucketGroupFilter={bucketGroupFilter}
+                displayedBucketPois={displayedBucketPois}
+                displayedSuggestedPois={displayedSuggestedPois}
+                hiddenBucketParks={hiddenBucketParks}
+                hiddenSuggestedParks={hiddenSuggestedParks}
+                isPoiLoading={trip.poiFetchStatus === "pending" && displayedSuggestedPois.length === 0}
+                isRefreshing={isUiRefreshing}
+                onBucketGroupFilterChange={setBucketGroupFilter}
+                onSuggestedGroupFilterChange={setSuggestedGroupFilter}
+                onToggleBucketSection={toggleBucketSection}
+                onToggleSuggestedSection={toggleSuggestedSection}
+                tripDays={tripDays}
+                onCreateCustomPlace={createCustomPlace}
+                renderPoiCard={renderPoiCard}
+                sectionState={sectionState}
+                suggestedGroupFilter={suggestedGroupFilter}
+                trip={trip}
+              />
+              <aside className={mobileView === "map" ? "block" : "hidden xl:block"}>
+                <div className="xl:sticky xl:top-6">
+                  <TripPlannerMapPanel
+                    trip={trip}
+                    tripDays={tripDays}
+                    pois={pois}
+                    activeDay={activeDay}
+                    viewport={tripMapViewport}
+                    showBucketListInAllDays={showBucketListInAllDays}
+                    onActiveDayChange={setActiveDay}
+                    onViewportChange={setTripMapViewport}
+                    onToggleBucketListInAllDays={() => {
+                      setShowBucketListInAllDays((current) => !current);
+                    }}
+                    isRefreshing={isUiRefreshing}
+                    isVisible={!isCompactLayout || mobileView === "map"}
+                    isMobilePrimary={isCompactLayout && mobileView === "map"}
+                  />
+                </div>
+              </aside>
+            </div>
 
-          <div className={mobileView === "discover" ? "min-w-0" : "hidden xl:block"}>
-            <DiscoverPanel
-              bucketGroupFilter={bucketGroupFilter}
-              displayedBucketPois={displayedBucketPois}
-              displayedSuggestedPois={displayedSuggestedPois}
-              hiddenBucketParks={hiddenBucketParks}
-              hiddenSuggestedParks={hiddenSuggestedParks}
-              isPoiLoading={trip.poiFetchStatus === "pending" && displayedSuggestedPois.length === 0}
-              isRefreshing={isUiRefreshing}
-              onBucketGroupFilterChange={setBucketGroupFilter}
-              onSuggestedGroupFilterChange={setSuggestedGroupFilter}
-              onToggleBucketSection={toggleBucketSection}
-              onToggleSuggestedSection={toggleSuggestedSection}
-              renderPoiCard={renderPoiCard}
-              sectionState={sectionState}
-              suggestedGroupFilter={suggestedGroupFilter}
-              trip={trip}
-            />
-          </div>
-
-          <aside className={mobileView === "map" ? "block" : "hidden xl:block"}>
-            <div className="xl:sticky xl:top-6">
+            <aside className={mobileView === "map" ? "block xl:hidden" : "hidden"}>
               <TripPlannerMapPanel
                 trip={trip}
                 tripDays={tripDays}
@@ -787,15 +857,25 @@ export default function TripPlanningShell({ trip, tripDays, pois: initialPois, g
                 onToggleBucketListInAllDays={() => {
                   setShowBucketListInAllDays((current) => !current);
                 }}
-                onCreateCustomPlace={createCustomPlace}
                 isRefreshing={isUiRefreshing}
-                isVisible={!isCompactLayout || mobileView === "map"}
-                isMobilePrimary={isCompactLayout && mobileView === "map"}
+                isVisible
+                isMobilePrimary
               />
-            </div>
-          </aside>
-        </div>
+            </aside>
+          </div>
+        </section>
       </section>
-    </section>
+      <DragOverlay className="pointer-events-none rotate-2">
+        {draggingPoi ? (
+          <article className="w-72 overflow-hidden rounded-2xl border border-cyan-200/30 bg-slate-900 shadow-[0_28px_65px_-18px_rgba(34,211,238,0.45)]">
+            <div className="h-24 bg-[radial-gradient(circle_at_15%_15%,rgba(34,211,238,0.35),transparent_40%),radial-gradient(circle_at_80%_80%,rgba(251,191,36,0.25),transparent_45%)]" />
+            <div className="p-4">
+              <p className="text-xs tracking-[0.2em] text-cyan-200 uppercase">Moving place</p>
+              <p className="mt-2 font-serif text-xl text-white">{draggingPoi.name}</p>
+            </div>
+          </article>
+        ) : null}
+      </DragOverlay>
+    </DragDropProvider>
   );
 }

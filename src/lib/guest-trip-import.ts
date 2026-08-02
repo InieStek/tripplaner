@@ -1,7 +1,6 @@
 import { GUEST_SAVE_INTENT_TTL_MS, MAX_GUEST_TRIP_STORAGE_BYTES, isGuestTripEnvelope } from "./guest-trip-state";
 import { buildCustomSourceId } from "./trip-custom-poi";
-import { buildGuestDemoState } from "./guest-trip-state";
-import { DEMO_CITY } from "./trips";
+import { buildTripDays, DEMO_CITY } from "./trips";
 import type { PlaceSuggestion, TripPoiRecord } from "@/types";
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -211,7 +210,7 @@ export function normalizeGuestTripImport(input: unknown, options: NormalizeOptio
     return failure("invalid_snapshot", "The guest save intent is invalid.");
   }
 
-  const demo = buildGuestDemoState();
+  const tripDays = buildTripDays(input.trip.startDate, input.trip.endDate);
   const seenSources = new Set<string>();
   const normalizedPois: NormalizedGuestTripPoi[] = [];
 
@@ -220,7 +219,7 @@ export function normalizeGuestTripImport(input: unknown, options: NormalizeOptio
       return failure("invalid_snapshot", "An attraction contains invalid coordinates.");
     }
 
-    const normalized = normalizePoi(poi, options.persistedTripId, demo.tripDays.length);
+    const normalized = normalizePoi(poi, options.persistedTripId, tripDays.length);
     if ("code" in normalized) {
       return normalized;
     }
@@ -238,19 +237,19 @@ export function normalizeGuestTripImport(input: unknown, options: NormalizeOptio
     tripId: options.persistedTripId,
     saveKey: input.snapshotId,
     trip: {
-      cityQuery: DEMO_CITY.query,
-      cityName: demo.trip.cityName,
-      cityCountry: demo.trip.cityCountry,
-      cityDisplayName: demo.trip.cityDisplayName,
+      cityQuery: input.trip.cityQuery,
+      cityName: input.trip.cityName,
+      cityCountry: input.trip.cityCountry,
+      cityDisplayName: input.trip.cityDisplayName,
       cityProvider: "openstreetmap",
       citySourceId: DEMO_CITY.sourceId,
       citySourceType: DEMO_CITY.sourceType,
-      cityLat: demo.trip.cityLat,
-      cityLon: demo.trip.cityLon,
-      startDate: demo.trip.startDate,
-      endDate: demo.trip.endDate,
+      cityLat: input.trip.cityLat,
+      cityLon: input.trip.cityLon,
+      startDate: input.trip.startDate,
+      endDate: input.trip.endDate,
     },
-    tripDays: demo.tripDays.map(({ dayNumber, tripDate }) => ({ dayNumber, tripDate })),
+    tripDays,
     pois: normalizedPois,
   };
 }

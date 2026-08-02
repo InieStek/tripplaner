@@ -47,7 +47,13 @@ export default function TripPoiThumbnail({ poi, compact = false }: Props) {
         <div className="absolute inset-0 animate-pulse bg-white/[0.06]" data-thumbnail-skeleton />
       ) : null}
       <div className={`absolute inset-0 bg-gradient-to-br ${getTripPoiDisplayAccentClass(group)}`} />
-      <div className="absolute inset-0 bg-[radial-gradient(circle_at_top_left,rgba(255,255,255,0.2),transparent_48%)]" />
+      <div className="absolute inset-0 bg-[radial-gradient(circle_at_18%_18%,rgba(255,255,255,0.3),transparent_28%),radial-gradient(circle_at_82%_72%,rgba(14,165,233,0.34),transparent_42%)]" />
+
+      {!thumbnailUrl || loadedThumbnailUrl !== thumbnailUrl ? (
+        <div className="absolute inset-0 flex items-center justify-center">
+          <MapPin className="size-10 text-white/85 drop-shadow-[0_8px_18px_rgba(15,23,42,0.7)]" />
+        </div>
+      ) : null}
 
       <div className="absolute inset-x-0 bottom-0 p-3">
         <div className="flex items-end justify-between gap-2">

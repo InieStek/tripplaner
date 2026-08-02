@@ -1,7 +1,6 @@
 import type { APIRoute } from "astro";
 import type { CitySuggestion } from "@/types";
-import { buildTripDays, parseCitySelection, toTripPoiInsert, validateDateRange } from "@/lib/trips";
-import { fetchSuggestedPoisForPlanning } from "@/lib/trip-planning-service";
+import { buildTripDays, parseCitySelection, validateDateRange } from "@/lib/trips";
 import { createClient } from "@/lib/supabase";
 
 function readFormString(form: FormData, key: string) {
@@ -36,11 +35,6 @@ export const POST: APIRoute = async (context) => {
     return context.redirect(`/trips/new?error=${encodeURIComponent(message)}`);
   }
 
-  const poiResult = await fetchSuggestedPoisForPlanning(city);
-  if (!poiResult.ok) {
-    return context.redirect(`/trips/new?error=${encodeURIComponent(poiResult.message)}`);
-  }
-
   const tripInsert = await supabase
     .from("trips")
     .insert({
@@ -57,7 +51,7 @@ export const POST: APIRoute = async (context) => {
       start_date: startDate,
       end_date: endDate,
       status: "draft",
-      poi_fetch_status: "succeeded",
+      poi_fetch_status: "pending",
       poi_fetch_error: null,
     })
     .select("id")
@@ -77,13 +71,6 @@ export const POST: APIRoute = async (context) => {
   );
 
   if (dayInsert.error) {
-    await supabase.from("trips").delete().eq("id", tripId);
-    return context.redirect("/trips/new?error=We%20could%20not%20create%20your%20trip");
-  }
-
-  const poiInsert = await supabase.from("trip_pois").insert(toTripPoiInsert(tripId, poiResult.suggestions));
-
-  if (poiInsert.error) {
     await supabase.from("trips").delete().eq("id", tripId);
     return context.redirect("/trips/new?error=We%20could%20not%20create%20your%20trip");
   }

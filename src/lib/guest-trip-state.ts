@@ -16,9 +16,21 @@ export interface GuestTripEnvelope {
   version: typeof GUEST_TRIP_STATE_VERSION;
   snapshotId: string;
   updatedAt: string;
+  trip: GuestTripSnapshot;
   pois: TripPoiRecord[];
   saveIntent: GuestSaveIntent | null;
   savedTripId: string | null;
+}
+
+export interface GuestTripSnapshot {
+  cityQuery: string;
+  cityName: string;
+  cityCountry: string | null;
+  cityDisplayName: string;
+  cityLat: number;
+  cityLon: number;
+  startDate: string;
+  endDate: string;
 }
 
 export interface GuestTripStorage {
@@ -31,6 +43,7 @@ interface GuestTripRuntimeOptions {
   storage?: GuestTripStorage | null;
   now?: Date;
   createSnapshotId?: () => string;
+  trip?: TripDraft;
 }
 
 export type GuestTripEnvelopeReadResult =
@@ -53,6 +66,10 @@ export interface GuestTripState {
   trip: TripDraft;
   tripDays: TripDay[];
   pois: TripPoiRecord[];
+}
+
+export interface NovemberGuestDemoState extends GuestTripState {
+  stayContext: "The Capital Hotel";
 }
 
 export type GuestPoiPlacementTarget = { kind: "bucket_list" } | { kind: "planned"; dayId: string };
@@ -305,6 +322,24 @@ export function buildGuestDemoState(): GuestTripState {
   };
 }
 
+export function buildNovemberGuestDemoState(): NovemberGuestDemoState {
+  const base = buildGuestDemoState();
+  const startDate = "2026-11-11";
+  const endDate = "2026-11-18";
+  const tripDays = buildGuestTripDays(startDate, endDate);
+  const dayIds = new Map(tripDays.map((day) => [day.dayNumber, day.id]));
+
+  return {
+    trip: { ...base.trip, startDate, endDate },
+    tripDays,
+    pois: base.pois.map((poi) => {
+      const match = /^guest-day-(\d+)$/.exec(poi.dayId ?? "");
+      return match ? { ...poi, dayId: dayIds.get(Number(match[1])) ?? null } : poi;
+    }),
+    stayContext: "The Capital Hotel",
+  };
+}
+
 export function applyGuestPoiTarget(poi: TripPoiRecord, target: GuestPoiTarget): TripPoiRecord {
   return {
     ...poi,
@@ -409,12 +444,46 @@ function isValidSaveIntent(value: unknown): value is GuestSaveIntent {
   return lifetime > 0 && lifetime <= GUEST_SAVE_INTENT_TTL_MS;
 }
 
+function isValidGuestTripSnapshot(value: unknown): value is GuestTripSnapshot {
+  if (!isRecord(value)) return false;
+  return (
+    isBoundedString(value.cityQuery, 300) &&
+    isBoundedString(value.cityName, 300) &&
+    (value.cityCountry === null || isBoundedString(value.cityCountry, 300)) &&
+    isBoundedString(value.cityDisplayName, 500) &&
+    typeof value.cityLat === "number" &&
+    isFinite(value.cityLat) &&
+    Math.abs(value.cityLat) <= 90 &&
+    typeof value.cityLon === "number" &&
+    isFinite(value.cityLon) &&
+    Math.abs(value.cityLon) <= 180 &&
+    /^\d{4}-\d{2}-\d{2}$/.test(String(value.startDate)) &&
+    /^\d{4}-\d{2}-\d{2}$/.test(String(value.endDate))
+  );
+}
+
+function snapshotTrip(trip?: TripDraft): GuestTripSnapshot {
+  const demo = buildGuestDemoState().trip;
+  const source = trip ?? demo;
+  return {
+    cityQuery: DEMO_CITY.query,
+    cityName: source.cityName,
+    cityCountry: source.cityCountry,
+    cityDisplayName: source.cityDisplayName,
+    cityLat: source.cityLat,
+    cityLon: source.cityLon,
+    startDate: source.startDate,
+    endDate: source.endDate,
+  };
+}
+
 export function isGuestTripEnvelope(value: unknown): value is GuestTripEnvelope {
   return (
     isRecord(value) &&
     value.version === GUEST_TRIP_STATE_VERSION &&
     isUuid(value.snapshotId) &&
     isIsoTimestamp(value.updatedAt) &&
+    isValidGuestTripSnapshot(value.trip) &&
     isValidGuestPois(value.pois) &&
     (value.saveIntent === null || isValidSaveIntent(value.saveIntent)) &&
     (value.savedTripId === null || value.savedTripId === undefined || isUuid(value.savedTripId))
@@ -460,7 +529,7 @@ function isoNow(now?: Date) {
 
 export function createGuestTripEnvelope(
   pois: TripPoiRecord[],
-  options: Pick<GuestTripRuntimeOptions, "now" | "createSnapshotId"> = {},
+  options: Pick<GuestTripRuntimeOptions, "now" | "createSnapshotId" | "trip"> = {},
 ): GuestTripEnvelope {
   if (!isValidGuestPois(pois)) {
     throw new Error("Guest trip POIs are invalid or exceed the storage bounds.");
@@ -470,6 +539,7 @@ export function createGuestTripEnvelope(
     version: GUEST_TRIP_STATE_VERSION,
     snapshotId: (options.createSnapshotId ?? createRandomUuid)(),
     updatedAt: isoNow(options.now),
+    trip: snapshotTrip(options.trip),
     pois,
     saveIntent: null,
     savedTripId: null,

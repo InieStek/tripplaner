@@ -28,8 +28,29 @@ describe("TripPlanner phase 6 source contracts", () => {
     expect(mapPanelSource).toContain("Map preview loads when this panel becomes active.");
     expect(mapSurfaceSource).toContain("isTileLayerUnavailable");
     expect(mapSurfaceSource).toContain("Map tiles are unavailable right now.");
-    expect(mapSurfaceSource).toContain("using backup tiles");
+    expect(mapSurfaceSource).toContain("using dark backup tiles");
     expect(thumbnailSource).toContain("data-thumbnail-skeleton");
     expect(thumbnailSource).toContain("loadedThumbnailUrl");
+  });
+
+  it("keeps final motion scoped and records the November NYC smoke workflow", () => {
+    const shellSource = readFileSync(resolve("src/components/trips/TripPlanningShell.tsx"), "utf8");
+    const mapPanelSource = readFileSync(resolve("src/components/trips/TripPlannerMapPanel.tsx"), "utf8");
+    const globalSource = readFileSync(resolve("src/styles/global.css"), "utf8");
+    const verificationSource = readFileSync(
+      resolve("context/changes/tripplanner-modernist-visual-polish/verification.md"),
+      "utf8",
+    );
+
+    expect(shellSource).toContain("trip-enter");
+    expect(mapPanelSource).toContain("transition-shadow duration-300");
+    expect(globalSource).toContain("@keyframes trip-enter");
+    expect(globalSource).toContain("@utility trip-enter");
+    expect(globalSource).toContain("prefers-reduced-motion");
+    expect(verificationSource).toContain("/trips/new?mode=demo&demo=november");
+    expect(verificationSource).toContain("The Capital Hotel");
+    expect(verificationSource).toContain("MoMA");
+    expect(verificationSource).toContain("Central Park");
+    expect(verificationSource).toContain("prefers-reduced-motion");
   });
 });

@@ -1,5 +1,6 @@
 ---
 import Layout from "@/layouts/Layout.astro";
+import DashboardTripGrid from "@/components/dashboard/DashboardTripGrid";
 import { createClient } from "@/lib/supabase";
 import { formatTripDateRange } from "@/lib/trips";
 
@@ -22,6 +23,7 @@ interface DashboardTrip {
 }
 
 const dashboardTrips = (trips ?? []) as DashboardTrip[];
+const pageError = Astro.url.searchParams.get("error");
 ---
 
 <Layout title="Dashboard">
@@ -38,24 +40,26 @@ const dashboardTrips = (trips ?? []) as DashboardTrip[];
         Demo access is public. Your saved trips are private to this account and listed newest first.
       </p>
       {
+        pageError ? (
+          <p role="alert" class="mt-4 rounded-xl border border-red-300/25 bg-red-400/10 p-3 text-sm text-red-100">
+            {pageError}
+          </p>
+        ) : null
+      }
+      {
         tripsError ? (
           <p role="alert" class="mt-6 rounded-2xl border border-red-300/25 bg-red-400/10 p-4 text-sm text-red-100">
             We could not load your saved trips right now. Please try again later.
           </p>
         ) : dashboardTrips.length > 0 ? (
-          <div class="mt-8 grid gap-4 md:grid-cols-2">
-            {dashboardTrips.map((trip) => (
-              <a
-                href={`/trips/${trip.id}`}
-                class="rounded-2xl border border-white/10 bg-white/5 p-5 text-left transition hover:-translate-y-0.5 hover:border-cyan-300/35 hover:bg-white/10"
-              >
-                <p class="text-xs tracking-[0.18em] text-cyan-300 uppercase">Saved trip</p>
-                <h2 class="mt-2 text-xl font-semibold text-white">{trip.city_display_name}</h2>
-                <p class="mt-2 text-sm text-blue-100/65">{formatTripDateRange(trip.start_date, trip.end_date)}</p>
-                <span class="mt-5 inline-flex text-sm font-medium text-cyan-200">Open workspace</span>
-              </a>
-            ))}
-          </div>
+          <DashboardTripGrid
+            client:load
+            trips={dashboardTrips.map((trip) => ({
+              id: trip.id,
+              cityDisplayName: trip.city_display_name,
+              dateRange: formatTripDateRange(trip.start_date, trip.end_date),
+            }))}
+          />
         ) : (
           <div class="mt-8 rounded-2xl border border-dashed border-white/15 bg-white/5 p-8 text-center">
             <p class="text-lg font-semibold text-white">No saved trips yet</p>

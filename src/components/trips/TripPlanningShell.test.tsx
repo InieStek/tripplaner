@@ -23,7 +23,7 @@ describe("TripPlanningShell source contracts", () => {
       'mobileMode={isCompactLayout ? (mobileView === "discover" ? "discover" : "plan") : undefined}',
     );
     expect(shellSource).toContain('className={mobileView === "plan" ? "min-w-0" : "hidden xl:block"}');
-    expect(shellSource).toContain('className={mobileView === "discover" ? "min-w-0" : "hidden xl:block"}');
+    expect(shellSource).toContain('className={mobileView === "discover" ? "min-w-0 space-y-4"');
     expect(shellSource).toContain("visibleMapPoiIds.includes(poi.id)");
     expect(shellSource).toContain("onCreateCustomPlace={createCustomPlace}");
     expect(shellSource).toContain("setPois((current) => upsertTripPoi(current, payload.poi));");
@@ -51,7 +51,7 @@ describe("TripPlanningShell source contracts", () => {
     const mapPanelSource = readFileSync(resolve("src/components/trips/TripPlannerMapPanel.tsx"), "utf8");
 
     expect(mapPanelSource).toContain("const [hasOpenedFullscreen, setHasOpenedFullscreen] = useState(false);");
-    expect(mapPanelSource).toContain("{hasOpenedFullscreen ? (");
+    expect(mapPanelSource).toContain("createPortal(");
     expect(mapPanelSource).toContain("setHasOpenedFullscreen(true);");
   });
 
@@ -76,8 +76,8 @@ describe("TripPlanningShell source contracts", () => {
     expect(bridgeSource).toContain('export { default } from "./TripInteractiveMapSurface";');
     expect(mapSurfaceSource).toContain('await import("leaflet")');
     expect(mapSurfaceSource).toContain("leaflet.divIcon(");
-    expect(mapSurfaceSource).toContain("basemaps.cartocdn.com/rastertiles/voyager");
-    expect(mapSurfaceSource).toContain("tile.openstreetmap.org");
+    expect(mapSurfaceSource).toContain("basemaps.cartocdn.com/dark_all");
+    expect(mapSurfaceSource).toContain("zoomControl: false");
     expect(mapSurfaceSource).toContain('mode: "manual"');
     expect(mapSurfaceSource).toContain('mode: "auto"');
     expect(legacyMapSource).toContain("Legacy map");

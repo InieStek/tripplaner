@@ -1,12 +1,14 @@
 import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
+import { useDroppable } from "@dnd-kit/react";
 import { Button } from "@/components/ui/button";
+import TripCustomPlaceCreator from "@/components/trips/TripCustomPlaceCreator";
 import {
   getTripPoiDisplayGroupLabel,
   groupTripPoisByDisplayGroup,
   type TripPoiDisplayGroup,
 } from "@/components/trips/trip-poi-display";
-import type { TripDraft, TripPoiRecord } from "@/types";
+import type { PlaceSuggestion, TripDay, TripDraft, TripPoiRecord } from "@/types";
 
 interface SectionToggleState {
   bucket: boolean;
@@ -78,6 +80,11 @@ interface Props {
   hiddenSuggestedParks: number;
   isPoiLoading?: boolean;
   isRefreshing?: boolean;
+  tripDays: TripDay[];
+  onCreateCustomPlace: (input: {
+    place: PlaceSuggestion;
+    target: { kind: "bucket_list" } | { kind: "planned"; dayId: string };
+  }) => Promise<{ ok: true } | { ok: false; error: string }>;
   onBucketGroupFilterChange: (next: PoiGroupFilter) => void;
   onSuggestedGroupFilterChange: (next: PoiGroupFilter) => void;
   onToggleBucketSection: () => void;
@@ -344,6 +351,8 @@ export default function DiscoverPanel({
   hiddenSuggestedParks,
   isPoiLoading = false,
   isRefreshing = false,
+  tripDays,
+  onCreateCustomPlace,
   onBucketGroupFilterChange,
   onSuggestedGroupFilterChange,
   onToggleBucketSection,
@@ -353,12 +362,21 @@ export default function DiscoverPanel({
   suggestedGroupFilter,
   trip,
 }: Props) {
+  const [bucketElement, setBucketElement] = useState<HTMLDivElement | null>(null);
+  const bucketDrop = useDroppable({ id: "bucket", element: bucketElement });
   const isBucketSectionOpen = sectionState.bucket;
   const isSuggestedSectionOpen = sectionState.suggested;
 
   return (
     <section className="min-w-0 space-y-4">
-      <div className="min-w-0 rounded-3xl border border-amber-300/18 bg-[linear-gradient(180deg,rgba(251,191,36,0.12),rgba(15,23,42,0.18))] p-4">
+      <div className="flex items-center justify-between rounded-2xl border border-cyan-300/15 bg-cyan-300/6 p-3">
+        <p className="text-sm text-blue-100/70">Missing a place? Add it directly to this trip.</p>
+        <TripCustomPlaceCreator tripDays={tripDays} onCreateCustomPlace={onCreateCustomPlace} />
+      </div>
+      <div
+        ref={setBucketElement}
+        className={`min-w-0 rounded-3xl border border-amber-300/18 bg-[linear-gradient(180deg,rgba(251,191,36,0.12),rgba(15,23,42,0.18))] p-4 ${bucketDrop.isDropTarget ? "ring-2 ring-amber-300/60" : ""}`}
+      >
         <div className="flex items-start justify-between gap-4">
           <div>
             <p className="text-sm font-medium tracking-[0.22em] text-amber-200 uppercase">Bucket-list</p>
@@ -385,6 +403,16 @@ export default function DiscoverPanel({
             </Button>
           </div>
         </div>
+
+        <p
+          className={`mt-4 rounded-2xl border border-dashed px-3 py-2 text-xs transition-colors ${
+            bucketDrop.isDropTarget
+              ? "border-amber-200/70 bg-amber-200/10 text-amber-50"
+              : "border-amber-300/25 bg-slate-950/30 text-amber-100/65"
+          }`}
+        >
+          Drop a planned place anywhere in this panel to move it back to your bucket-list.
+        </p>
 
         {isBucketSectionOpen ? (
           displayedBucketPois.length > 0 ? (
