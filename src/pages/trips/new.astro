@@ -2,22 +2,28 @@
 import Topbar from "@/components/Topbar.astro";
 import TripStartForm from "@/components/trips/TripStartForm";
 import TripPlanningShell from "@/components/trips/TripPlanningShell";
-import { GUEST_DEMO_STORAGE_KEY, buildGuestDemoState } from "@/lib/guest-trip-state";
+import { GUEST_DEMO_STORAGE_KEY, buildGuestDemoState, buildNovemberGuestDemoState } from "@/lib/guest-trip-state";
 import Layout from "@/layouts/Layout.astro";
 import { withNext } from "@/lib/auth-redirect";
 
 const isDemo = Astro.url.searchParams.get("mode") === "demo";
+const isNovemberDemo = Astro.url.searchParams.get("demo") === "november";
 const error = Astro.url.searchParams.get("error");
 const isAuthenticated = Boolean(Astro.locals.user);
 const savePending = Astro.url.searchParams.get("save") === "pending";
-const demoState = buildGuestDemoState();
-const demoNextPath = "/trips/new?mode=demo";
-const demoSaveNextPath = "/trips/new?mode=demo&save=pending";
+const demoState = isNovemberDemo ? buildNovemberGuestDemoState() : buildGuestDemoState();
+const demoStorageKey = isNovemberDemo ? `${GUEST_DEMO_STORAGE_KEY}:november-2026` : GUEST_DEMO_STORAGE_KEY;
+const demoNextPath = isNovemberDemo ? "/trips/new?mode=demo&demo=november" : "/trips/new?mode=demo";
+const demoSaveNextPath = `${demoNextPath}&save=pending`;
 ---
 
 <Layout title="Start a trip">
-  <div class="bg-cosmic min-h-screen text-white">
-    <div class:list={`mx-auto flex flex-col gap-10 px-4 py-6 sm:px-8 ${isDemo ? "max-w-[1680px]" : "max-w-6xl"}`}>
+  <div class="trip-editorial relative min-h-screen overflow-hidden text-white">
+    <div aria-hidden="true" class="trip-grain pointer-events-none absolute inset-0 opacity-[0.03] mix-blend-overlay">
+    </div>
+    <div
+      class:list={`relative mx-auto flex flex-col gap-10 px-4 py-6 sm:px-8 ${isDemo ? "max-w-[1680px]" : "max-w-6xl"}`}
+    >
       <Topbar />
 
       {
@@ -28,7 +34,7 @@ const demoSaveNextPath = "/trips/new?mode=demo&save=pending";
                 <div class="space-y-5">
                   <p class="text-sm font-medium tracking-[0.22em] text-cyan-300 uppercase">Public demo</p>
                   <div class="space-y-4">
-                    <h1 class="max-w-4xl text-4xl font-semibold tracking-tight text-white sm:text-5xl">
+                    <h1 class="max-w-4xl font-serif text-4xl font-semibold tracking-tight text-white sm:text-5xl">
                       Explore the NYC planner before you sign in
                     </h1>
                     <p class="max-w-3xl text-base leading-7 text-blue-100/72 sm:text-lg">
@@ -66,6 +72,9 @@ const demoSaveNextPath = "/trips/new?mode=demo&save=pending";
                     {demoState.trip.startDate} to {demoState.trip.endDate}. Suggested places, bucket list, and map sync
                     are all active here.
                   </p>
+                  {"stayContext" in demoState ? (
+                    <p class="mt-2 text-sm text-cyan-100/75">Staying at {demoState.stayContext}</p>
+                  ) : null}
 
                   <div class="mt-5 grid gap-3 sm:grid-cols-3 xl:grid-cols-1">
                     <div class="rounded-2xl border border-white/10 bg-white/5 p-4">
@@ -112,7 +121,7 @@ const demoSaveNextPath = "/trips/new?mode=demo&save=pending";
               guestMode={{
                 enabled: true,
                 nextPath: demoSaveNextPath,
-                storageKey: GUEST_DEMO_STORAGE_KEY,
+                storageKey: demoStorageKey,
                 authenticated: isAuthenticated,
                 savePending,
               }}
@@ -123,7 +132,7 @@ const demoSaveNextPath = "/trips/new?mode=demo&save=pending";
             <div class="space-y-6">
               <p class="text-sm font-medium tracking-[0.22em] text-cyan-300 uppercase">Plan a new trip</p>
               <div class="space-y-4">
-                <h1 class="max-w-2xl text-4xl font-semibold tracking-tight text-white sm:text-5xl">
+                <h1 class="max-w-2xl font-serif text-4xl font-semibold tracking-tight text-white sm:text-5xl">
                   Go from a city idea to a ready-to-review trip
                 </h1>
                 <p class="max-w-xl text-base leading-7 text-blue-100/70 sm:text-lg">
@@ -148,6 +157,12 @@ const demoSaveNextPath = "/trips/new?mode=demo&save=pending";
                   </p>
                 </div>
               </div>
+              <a
+                href="/trips/new?mode=demo&demo=november"
+                class="inline-flex min-h-11 items-center justify-center rounded-full border border-cyan-300/25 bg-cyan-300/10 px-5 py-2 text-sm font-medium text-cyan-100 transition hover:bg-cyan-300/20"
+              >
+                Open November NYC demo
+              </a>
             </div>
 
             <section class="rounded-xl border border-white/10 bg-slate-950/70 p-6 shadow-2xl shadow-cyan-950/20 backdrop-blur">

@@ -1,5 +1,6 @@
-import type { RefCallback } from "react";
-import { LoaderCircle, Sparkles } from "lucide-react";
+import { useState, type RefCallback } from "react";
+import { useDraggable } from "@dnd-kit/react";
+import { GripVertical, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import TripPlannerAssignPicker, {
@@ -79,54 +80,73 @@ export default function TripPlannerPoiCard({
   tripDays,
 }: Props) {
   const displayGroup = getTripPoiDisplayGroup(poi);
+  const [cardElement, setCardElement] = useState<HTMLElement | null>(null);
+  const [dragHandleElement, setDragHandleElement] = useState<HTMLButtonElement | null>(null);
+  const drag = useDraggable({
+    id: `poi:${poi.id}`,
+    data: { poiId: poi.id },
+    element: cardElement,
+    handle: dragHandleElement,
+  });
 
   return (
     <article
-      ref={registerActivePickerCard}
-      className={`relative rounded-2xl border border-white/10 bg-white/5 p-3 shadow-[0_18px_40px_-26px_rgba(15,23,42,0.75)] backdrop-blur ${
-        hasOpenPicker ? "z-30" : "z-0"
-      }`}
+      ref={(node) => {
+        setCardElement(node);
+        registerActivePickerCard(node);
+      }}
+      className={`relative overflow-hidden rounded-2xl border border-white/10 bg-slate-900 shadow-[0_18px_40px_-26px_rgba(15,23,42,0.75)] transition hover:-translate-y-0.5 hover:shadow-[0_8px_30px_rgba(59,130,246,0.15)] ${
+        drag.isDragging ? "scale-[1.02] rotate-2 shadow-2xl" : ""
+      } ${hasOpenPicker ? "z-30" : "z-0"}`}
     >
-      <div className="grid gap-3 min-[1500px]:grid-cols-[120px_minmax(0,1fr)]">
-        <TripPoiThumbnail poi={poi} compact />
+      <div className="aspect-[5/3]">
+        <TripPoiThumbnail poi={poi} />
+      </div>
 
-        <div className="min-w-0">
-          <div className="flex flex-wrap items-start justify-between gap-3">
-            <div className="max-w-full min-w-0">
-              <div className="flex flex-wrap items-center gap-2">
-                <h3 className="truncate text-base font-semibold text-white">{poi.name}</h3>
-                <span className={`rounded-full border px-2.5 py-1 text-[11px] ${stateTone(poi.status)}`}>
-                  {stateLabel(poi.status)}
-                </span>
-                <span className="rounded-full border border-cyan-300/20 bg-cyan-300/10 px-2.5 py-1 text-[11px] text-cyan-100">
-                  {getTripPoiDisplayGroupLabel(displayGroup)}
-                </span>
-              </div>
-              <p className="mt-1 text-sm text-cyan-200/80">{poi.category}</p>
-              <p className="mt-2 max-h-[3.5rem] overflow-hidden text-sm leading-6 text-blue-100/65">
-                {poi.summary ?? "Suggested from the OpenStreetMap attraction set for this city."}
-              </p>
-            </div>
-
-            <div className="flex items-center gap-2">
-              {isPending ? <LoaderCircle className="size-4 animate-spin text-cyan-200" /> : null}
-              <span className="rounded-full border border-white/10 bg-slate-950/60 px-2.5 py-1 text-xs text-blue-100/55">
-                #{poi.suggestionRank}
+      <div className="min-w-0 p-4">
+        <button
+          type="button"
+          className="mb-3 inline-flex touch-none items-center gap-1 rounded-full border border-white/10 bg-white/5 px-2 py-1 text-xs text-blue-100/60"
+          aria-label={`Drag ${poi.name}`}
+          ref={setDragHandleElement}
+        >
+          <GripVertical className="size-3" /> Drag
+        </button>
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="max-w-full min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
+              <h3 className="truncate text-base font-semibold text-white">{poi.name}</h3>
+              <span className={`rounded-full border px-2.5 py-1 text-[11px] ${stateTone(poi.status)}`}>
+                {stateLabel(poi.status)}
+              </span>
+              <span className="rounded-full border border-cyan-300/20 bg-cyan-300/10 px-2.5 py-1 text-[11px] text-cyan-100">
+                {getTripPoiDisplayGroupLabel(displayGroup)}
               </span>
             </div>
+            <p className="mt-1 text-sm text-cyan-200/80">{poi.category}</p>
+            <p className="mt-2 line-clamp-2 text-sm leading-6 text-blue-100/65">
+              {poi.summary ?? "Suggested from the OpenStreetMap attraction set for this city."}
+            </p>
           </div>
 
-          <div className="mt-3 flex flex-wrap items-center gap-2 text-xs text-blue-100/55">
-            <span className="rounded-full border border-white/10 bg-white/5 px-2.5 py-1">
-              {poi.lat.toFixed(4)}, {poi.lon.toFixed(4)}
+          <div className="flex items-center gap-2">
+            {isPending ? <span className="h-2 w-12 animate-pulse rounded-full bg-cyan-200/50" /> : null}
+            <span className="rounded-full border border-white/10 bg-slate-950/60 px-2.5 py-1 text-xs text-blue-100/55">
+              #{poi.suggestionRank}
             </span>
-            {mapVisibilityLabel ? (
-              <span className="rounded-full border border-cyan-300/20 bg-cyan-300/10 px-2.5 py-1 text-cyan-100">
-                {mapVisibilityLabel}
-              </span>
-            ) : null}
-            <span className="rounded-full border border-white/10 bg-white/5 px-2.5 py-1">Category fallback art</span>
           </div>
+        </div>
+
+        <div className="mt-3 flex flex-wrap items-center gap-2 text-xs text-blue-100/55">
+          <span className="rounded-full border border-white/10 bg-white/5 px-2.5 py-1">
+            {poi.lat.toFixed(4)}, {poi.lon.toFixed(4)}
+          </span>
+          {mapVisibilityLabel ? (
+            <span className="rounded-full border border-cyan-300/20 bg-cyan-300/10 px-2.5 py-1 text-cyan-100">
+              {mapVisibilityLabel}
+            </span>
+          ) : null}
+          <span className="rounded-full border border-white/10 bg-white/5 px-2.5 py-1">Category fallback art</span>
         </div>
       </div>
 

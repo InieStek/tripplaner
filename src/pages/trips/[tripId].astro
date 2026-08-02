@@ -112,7 +112,9 @@ const pageError = Astro.url.searchParams.get("error");
 ---
 
 <Layout title={trip ? `${trip.cityName} trip` : "Trip not found"}>
-  <div class="bg-cosmic min-h-screen text-white">
+  <div class="trip-editorial relative min-h-screen overflow-hidden text-white">
+    <div aria-hidden="true" class="trip-grain pointer-events-none absolute inset-0 opacity-[0.03] mix-blend-overlay">
+    </div>
     <div class="mx-auto flex max-w-[1680px] flex-col gap-8 px-4 py-6 sm:px-8">
       <Topbar />
 

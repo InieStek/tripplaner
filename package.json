@@ -17,6 +17,7 @@
     "@astrojs/cloudflare": "^13.5.0",
     "@astrojs/react": "^5.0.4",
     "@astrojs/sitemap": "^3.7.2",
+    "@dnd-kit/react": "^0.5.0",
     "@eslint/config-helpers": "^0.6.0",
     "@radix-ui/react-accordion": "^1.2.15",
     "@radix-ui/react-dialog": "^1.1.18",

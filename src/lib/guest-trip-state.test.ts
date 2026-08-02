@@ -5,6 +5,7 @@ import {
   MAX_GUEST_TRIP_POIS,
   applyGuestPoiTarget,
   buildGuestDemoState,
+  buildNovemberGuestDemoState,
   clearGuestTripEnvelope,
   createGuestCustomPoi,
   createGuestTripEnvelope,
@@ -50,6 +51,20 @@ describe("guest trip state", () => {
     expect(state.pois.some((poi) => poi.status === "planned")).toBe(true);
     expect(state.pois.some((poi) => poi.status === "bucket_list")).toBe(true);
     expect(state.pois.some((poi) => poi.status === "suggested")).toBe(true);
+  });
+
+  it("builds the November NYC review fixture without persisting stay context", () => {
+    const state = buildNovemberGuestDemoState();
+
+    expect(state.trip).toMatchObject({
+      cityName: "New York City",
+      startDate: "2026-11-11",
+      endDate: "2026-11-18",
+    });
+    expect(state.tripDays).toHaveLength(8);
+    expect(state.stayContext).toBe("The Capital Hotel");
+    expect(state.pois.some((poi) => poi.name === "MoMA")).toBe(true);
+    expect(state.pois.some((poi) => poi.name === "Central Park")).toBe(true);
   });
 
   it("updates guest POIs locally without persisted API state", () => {
@@ -126,7 +141,8 @@ describe("guest trip state", () => {
   });
 
   it("creates a bounded versioned envelope with a stable snapshot identity", () => {
-    const pois = buildGuestDemoState().pois;
+    const state = buildGuestDemoState();
+    const pois = state.pois;
     const envelope = createGuestTripEnvelope(pois, {
       now: STARTED_AT,
       createSnapshotId: () => SNAPSHOT_ID,
@@ -136,6 +152,16 @@ describe("guest trip state", () => {
       version: GUEST_TRIP_STATE_VERSION,
       snapshotId: SNAPSHOT_ID,
       updatedAt: STARTED_AT.toISOString(),
+      trip: {
+        cityQuery: "New York City",
+        cityName: "New York City",
+        cityCountry: "United States",
+        cityDisplayName: "New York City, New York, United States",
+        cityLat: 40.7127281,
+        cityLon: -74.0060152,
+        startDate: state.trip.startDate,
+        endDate: state.trip.endDate,
+      },
       pois,
       saveIntent: null,
       savedTripId: null,

@@ -1,12 +1,12 @@
 import { useMemo, useState } from "react";
+import { createPortal } from "react-dom";
 import { Expand, Layers3, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import TripCustomPlaceCreator from "@/components/trips/TripCustomPlaceCreator";
 import TripMapSurface from "@/components/trips/TripMapSurface";
 import TripPlannerDayFilter from "@/components/trips/TripPlannerDayFilter";
 import { buildTripPlanningSnapshot, type TripPlanningActiveDay } from "@/lib/trip-workspace";
 import type { TripMapViewport } from "@/lib/trip-map";
-import type { PlaceSuggestion, TripDay, TripDraft, TripPoiRecord } from "@/types";
+import type { TripDay, TripDraft, TripPoiRecord } from "@/types";
 
 interface Props {
   trip: TripDraft;
@@ -18,10 +18,6 @@ interface Props {
   onActiveDayChange: (day: TripPlanningActiveDay) => void;
   onViewportChange: (viewport: TripMapViewport) => void;
   onToggleBucketListInAllDays: () => void;
-  onCreateCustomPlace: (input: {
-    place: PlaceSuggestion;
-    target: { kind: "bucket_list" } | { kind: "planned"; dayId: string };
-  }) => Promise<{ ok: true } | { ok: false; error: string }>;
   isRefreshing?: boolean;
   isVisible?: boolean;
   isMobilePrimary?: boolean;
@@ -56,13 +52,13 @@ export default function TripPlannerMapPanel({
   onActiveDayChange,
   onViewportChange,
   onToggleBucketListInAllDays,
-  onCreateCustomPlace,
   isRefreshing = false,
   isVisible = true,
   isMobilePrimary = false,
 }: Props) {
   const [isFullscreenOpen, setIsFullscreenOpen] = useState(false);
   const [hasOpenedFullscreen, setHasOpenedFullscreen] = useState(false);
+  const [selectedMarkerId, setSelectedMarkerId] = useState<string | null>(null);
   const shouldRenderMapSurface = isVisible || hasOpenedFullscreen;
   const planningSnapshot = useMemo(
     () => buildTripPlanningSnapshot(tripDays, pois, { activeDay, showBucketListInAllDays }),
@@ -119,7 +115,7 @@ export default function TripPlannerMapPanel({
   return (
     <>
       <section
-        className={`h-full rounded-[28px] border border-cyan-400/15 bg-[linear-gradient(180deg,rgba(8,18,32,0.98),rgba(3,10,24,0.92))] shadow-[0_24px_80px_-48px_rgba(34,211,238,0.42)] backdrop-blur ${
+        className={`h-full rounded-[28px] border border-cyan-400/15 bg-[linear-gradient(180deg,rgba(8,18,32,0.98),rgba(3,10,24,0.92))] shadow-[0_24px_80px_-48px_rgba(34,211,238,0.42)] backdrop-blur transition-shadow duration-300 hover:shadow-[0_24px_86px_-42px_rgba(34,211,238,0.5)] ${
           isMobilePrimary ? "min-h-[calc(100vh-10rem)] p-3" : "p-6"
         }`}
         data-mobile-map-primary={isMobilePrimary ? "true" : undefined}
@@ -182,6 +178,8 @@ export default function TripPlannerMapPanel({
               poiPoints={mapPoints}
               viewport={viewport}
               onViewportChange={onViewportChange}
+              selectedMarkerId={selectedMarkerId}
+              onSelectedMarkerChange={setSelectedMarkerId}
               aspectClass={isMobilePrimary ? "h-[58vh] min-h-[22rem]" : undefined}
             />
           ) : (
@@ -262,74 +260,75 @@ export default function TripPlannerMapPanel({
             <span>Custom bucket-list place waiting for a day assignment</span>
           </div>
         </div>
-
-        <div className={isMobilePrimary ? "hidden sm:block" : ""}>
-          <TripCustomPlaceCreator tripDays={tripDays} onCreateCustomPlace={onCreateCustomPlace} />
-        </div>
       </section>
 
-      {hasOpenedFullscreen ? (
-        <div
-          aria-hidden={!isFullscreenOpen}
-          className={`fixed inset-0 z-50 bg-slate-950/90 p-3 backdrop-blur-sm sm:p-6 ${
-            isFullscreenOpen ? "block" : "hidden"
-          }`}
-        >
-          <div className="mx-auto flex h-full w-full max-w-[1480px] flex-col overflow-hidden rounded-3xl border border-white/10 bg-slate-950/95 text-white shadow-2xl shadow-black/50">
-            <div className="flex items-center justify-between border-b border-white/10 px-5 py-4">
-              <div>
-                <p className="text-sm font-medium tracking-[0.22em] text-cyan-300 uppercase">Expanded map</p>
-                <h3 className="mt-1 text-xl font-semibold text-white">{trip.cityName}</h3>
-              </div>
-              <Button
-                type="button"
-                size="sm"
-                variant="ghost"
-                className="rounded-full border border-white/10 bg-white/5 px-3 text-blue-100/70 hover:bg-white/10 hover:text-white"
-                onClick={() => {
-                  setIsFullscreenOpen(false);
-                }}
-              >
-                <X className="size-4" />
-                Close
-              </Button>
-            </div>
-
-            <div className="bg-[#08101d] p-4 sm:p-6">
-              {controlBar}
-
-              <div className="mt-4 overflow-hidden rounded-3xl border border-white/10 bg-[#0b1220]">
-                <TripMapSurface
-                  centerPoint={cityPoint}
-                  poiPoints={mapPoints}
-                  viewport={viewport}
-                  onViewportChange={onViewportChange}
-                  aspectClass="aspect-[16/10] max-h-[78vh]"
-                />
-                {planningSnapshot.visibleMapPois.length === 0 ? (
-                  <div className="border-t border-white/10 bg-slate-950/85 p-4">
-                    <p className="text-sm font-medium text-white">No planned points for this day yet.</p>
-                    <p className="mt-2 text-sm text-blue-100/65">
-                      Return to all-days mode to see the rest of the itinerary on the map.
-                    </p>
+      {hasOpenedFullscreen && typeof document !== "undefined"
+        ? createPortal(
+            <div
+              aria-hidden={!isFullscreenOpen}
+              className={`fixed inset-0 z-50 bg-slate-950/90 p-3 backdrop-blur-sm sm:p-6 ${
+                isFullscreenOpen ? "block" : "hidden"
+              }`}
+            >
+              <div className="mx-auto flex h-full w-full max-w-[1480px] flex-col overflow-y-auto rounded-3xl border border-white/10 bg-slate-950/95 text-white shadow-2xl shadow-black/50">
+                <div className="sticky top-0 z-20 flex items-center justify-between border-b border-white/10 bg-slate-950/95 px-5 py-4 backdrop-blur">
+                  <div>
+                    <p className="text-sm font-medium tracking-[0.22em] text-cyan-300 uppercase">Expanded map</p>
+                    <h3 className="mt-1 text-xl font-semibold text-white">{trip.cityName}</h3>
                   </div>
-                ) : null}
-              </div>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="ghost"
+                    className="rounded-full border border-white/10 bg-white/5 px-3 text-blue-100/70 hover:bg-white/10 hover:text-white"
+                    onClick={() => {
+                      setIsFullscreenOpen(false);
+                    }}
+                  >
+                    <X className="size-4" />
+                    Close
+                  </Button>
+                </div>
 
-              <div className="mt-4 flex flex-wrap items-center gap-3 text-xs text-blue-100/60">
-                <span>{planningSnapshot.visibleMapPois.length} visible trip places on the preview map</span>
-                <span>Center: {trip.cityDisplayName}</span>
-                <span>Interactive Leaflet map</span>
-              </div>
+                <div className="bg-[#08101d] p-4 sm:p-6">
+                  {controlBar}
 
-              <p className="mt-4 text-xs text-blue-100/55">
-                Custom places keep the `+` marker treatment in fullscreen too, so you can still tell what you pinned
-                yourself while planning.
-              </p>
-            </div>
-          </div>
-        </div>
-      ) : null}
+                  <div className="mt-4 overflow-hidden rounded-3xl border border-white/10 bg-[#0b1220]">
+                    <TripMapSurface
+                      centerPoint={cityPoint}
+                      poiPoints={mapPoints}
+                      viewport={viewport}
+                      onViewportChange={onViewportChange}
+                      selectedMarkerId={selectedMarkerId}
+                      onSelectedMarkerChange={setSelectedMarkerId}
+                      aspectClass="h-[min(72dvh,48rem)] min-h-[22rem]"
+                    />
+                    {planningSnapshot.visibleMapPois.length === 0 ? (
+                      <div className="border-t border-white/10 bg-slate-950/85 p-4">
+                        <p className="text-sm font-medium text-white">No planned points for this day yet.</p>
+                        <p className="mt-2 text-sm text-blue-100/65">
+                          Return to all-days mode to see the rest of the itinerary on the map.
+                        </p>
+                      </div>
+                    ) : null}
+                  </div>
+
+                  <div className="mt-4 flex flex-wrap items-center gap-3 text-xs text-blue-100/60">
+                    <span>{planningSnapshot.visibleMapPois.length} visible trip places on the preview map</span>
+                    <span>Center: {trip.cityDisplayName}</span>
+                    <span>Interactive Leaflet map</span>
+                  </div>
+
+                  <p className="mt-4 text-xs text-blue-100/55">
+                    Custom places keep the `+` marker treatment in fullscreen too, so you can still tell what you pinned
+                    yourself while planning.
+                  </p>
+                </div>
+              </div>
+            </div>,
+            document.body,
+          )
+        : null}
     </>
   );
 }

@@ -26,22 +26,23 @@ describe("TripPlanner phase 4 source contracts", () => {
     expect(shellSource).toContain('window.matchMedia("(max-width: 1279px)")');
     expect(navSource).toContain("xl:hidden");
     expect(shellSource).toContain('className={mobileView === "plan" ? "min-w-0" : "hidden xl:block"}');
-    expect(shellSource).toContain('className={mobileView === "discover" ? "min-w-0" : "hidden xl:block"}');
-    expect(shellSource).toContain('className={mobileView === "map" ? "block" : "hidden xl:block"}');
+    expect(shellSource).toContain('className={mobileView === "discover" ? "min-w-0 space-y-4"');
+    expect(shellSource).toContain('className={mobileView === "map" ? "block xl:hidden" : "hidden"}');
     expect(discoverSource).toContain("overflow-x-auto");
     expect(discoverSource).toContain("touch-pan-x");
     expect(discoverSource).toContain("overscroll-x-contain");
     expect(discoverSource).toContain("[scrollbar-width:none]");
   });
 
-  it("uses readable street tile providers for the planner maps", () => {
+  it("uses dark-only tile providers and a dark loading state for the planner maps", () => {
     const surfaceSource = readFileSync(resolve("src/components/trips/TripInteractiveMapSurface.tsx"), "utf8");
     const staticMapSource = readFileSync(resolve("src/lib/trip-map.ts"), "utf8");
 
-    expect(surfaceSource).toContain("basemaps.cartocdn.com/rastertiles/voyager");
-    expect(surfaceSource).toContain("tile.openstreetmap.org");
-    expect(surfaceSource).toContain("tile.openstreetmap.fr/hot");
-    expect(surfaceSource).toContain("Loading map...");
+    expect(surfaceSource).toContain("basemaps.cartocdn.com/dark_all");
+    expect(surfaceSource).toContain("basemaps.cartocdn.com/dark_nolabels");
+    expect(surfaceSource).toContain("zoomControl: false");
+    expect(surfaceSource).toContain("Loading dark city map");
+    expect(surfaceSource).toContain("Map tiles are unavailable right now.");
     expect(surfaceSource).toContain('aria-label="Interactive trip map"');
     expect(staticMapSource).toContain("cartodb-basemaps-a.global.ssl.fastly.net/dark_all");
   });
@@ -49,6 +50,7 @@ describe("TripPlanner phase 4 source contracts", () => {
   it("keeps the expanded map controls accessible and responsive", () => {
     const panelSource = readFileSync(resolve("src/components/trips/TripPlannerMapPanel.tsx"), "utf8");
     const shellSource = readFileSync(resolve("src/components/trips/TripPlanningShell.tsx"), "utf8");
+    const surfaceSource = readFileSync(resolve("src/components/trips/TripInteractiveMapSurface.tsx"), "utf8");
 
     expect(panelSource).toContain("Fullscreen");
     expect(panelSource).toContain("data-mobile-map-controls");
@@ -56,6 +58,13 @@ describe("TripPlanner phase 4 source contracts", () => {
     expect(panelSource).toContain("h-[58vh] min-h-[22rem]");
     expect(panelSource).toContain("hidden sm:grid");
     expect(panelSource).toContain("Show all days");
+    expect(panelSource).toContain("selectedMarkerId");
+    expect(panelSource).toContain("onSelectedMarkerChange={setSelectedMarkerId}");
+    expect(surfaceSource).toContain('aria-label="Zoom in"');
+    expect(surfaceSource).toContain('aria-label="Zoom out"');
+    expect(surfaceSource).toContain('aria-label="Recenter map"');
+    expect(surfaceSource).toContain("trip-map-marker");
+    expect(surfaceSource).toContain("escapeHtml(point.label)");
     expect(shellSource).toContain('isMobilePrimary={isCompactLayout && mobileView === "map"}');
   });
 });

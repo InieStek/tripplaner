@@ -3,7 +3,8 @@ import { Button } from "@/components/ui/button";
 import type { TripDayWorkspaceSection } from "@/lib/trip-workspace";
 import TripPoiThumbnail from "@/components/trips/TripPoiThumbnail";
 import type { TripPoiRecord } from "@/types";
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
+import { useDroppable } from "@dnd-kit/react";
 
 interface Props {
   children: ReactNode;
@@ -28,17 +29,21 @@ export default function TripPlannerDaySection({
   onActivate,
   onToggle,
 }: Props) {
+  const [dayElement, setDayElement] = useState<HTMLElement | null>(null);
+  const drop = useDroppable({ id: `day:${section.day.id}`, element: dayElement });
   const previewItems = previewPois.slice(0, 3);
 
   return (
     <section
       className={`rounded-2xl border p-4 ${
-        isActive
-          ? "border-emerald-300/35 bg-emerald-300/8 shadow-[0_0_0_1px_rgba(110,231,183,0.1)]"
-          : "border-white/10 bg-slate-950/50"
+        drop.isDropTarget
+          ? "border-emerald-200/80 bg-emerald-300/12 ring-2 ring-emerald-300/50"
+          : isActive
+            ? "border-emerald-300/35 bg-emerald-300/8 shadow-[0_0_0_1px_rgba(110,231,183,0.1)]"
+            : "border-white/10 bg-slate-950/50"
       }`}
     >
-      <div className="flex items-center justify-between gap-3">
+      <div className="sticky top-0 z-10 -mx-4 -mt-4 flex items-center justify-between gap-3 rounded-t-2xl bg-slate-950/80 p-4 backdrop-blur-md">
         <button
           type="button"
           className="text-left"
@@ -69,6 +74,17 @@ export default function TripPlannerDaySection({
             {isExpanded ? "Collapse" : "Expand"}
           </Button>
         </div>
+      </div>
+
+      <div
+        ref={setDayElement}
+        className={`mt-4 rounded-xl border border-dashed px-3 py-2 text-xs transition-colors ${
+          drop.isDropTarget
+            ? "border-emerald-200/80 bg-emerald-200/10 text-emerald-50"
+            : "border-emerald-300/25 bg-slate-950/30 text-emerald-100/60"
+        }`}
+      >
+        Drop a place here to assign it to {dayLabel(section.day.dayNumber)}.
       </div>
 
       {previewItems.length > 0 ? (

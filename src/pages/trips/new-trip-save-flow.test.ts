@@ -8,7 +8,10 @@ describe("new trip demo save flow source contracts", () => {
 
     expect(source).toContain("const isAuthenticated = Boolean(Astro.locals.user);");
     expect(source).toContain('const savePending = Astro.url.searchParams.get("save") === "pending";');
-    expect(source).toContain('const demoSaveNextPath = "/trips/new?mode=demo&save=pending";');
+    expect(source).toContain(
+      'const demoNextPath = isNovemberDemo ? "/trips/new?mode=demo&demo=november" : "/trips/new?mode=demo";',
+    );
+    expect(source).toContain("const demoSaveNextPath = `${demoNextPath}&save=pending`;");
     expect(source).toContain("authenticated: isAuthenticated");
     expect(source).toContain("savePending,");
     expect(source).not.toContain("import-demo");

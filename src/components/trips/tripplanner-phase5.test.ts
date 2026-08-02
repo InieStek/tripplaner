@@ -24,7 +24,7 @@ describe("TripPlanner phase 5 source contracts", () => {
     expect(guestDialogSource).toContain('withNext("/auth/signup", nextPath)');
     expect(newTripPageSource).toContain("buildGuestDemoState()");
     expect(newTripPageSource).toContain("GUEST_DEMO_STORAGE_KEY");
-    expect(newTripPageSource).toContain('const demoSaveNextPath = "/trips/new?mode=demo&save=pending";');
+    expect(newTripPageSource).toContain("const demoSaveNextPath = `${demoNextPath}&save=pending`;");
     expect(newTripPageSource).toContain("nextPath: demoSaveNextPath");
     expect(newTripPageSource).toContain("authenticated: isAuthenticated");
     expect(newTripPageSource).toContain("savePending");

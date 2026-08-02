@@ -213,7 +213,11 @@ export default function TripStartForm({
               type="date"
               value={startDate}
               onChange={(event) => {
-                setStartDate(event.target.value);
+                const nextStartDate = event.target.value;
+                setStartDate(nextStartDate);
+                if (endDate && endDate < nextStartDate) {
+                  setEndDate(nextStartDate);
+                }
                 clearError("dates");
               }}
               className="w-full rounded-lg border border-white/20 bg-white/10 px-3 py-2 pl-10 text-white focus:ring-2 focus:ring-cyan-400 focus:outline-none"
@@ -234,6 +238,7 @@ export default function TripStartForm({
               name="endDate"
               type="date"
               value={endDate}
+              min={startDate || undefined}
               onChange={(event) => {
                 setEndDate(event.target.value);
                 clearError("dates");
